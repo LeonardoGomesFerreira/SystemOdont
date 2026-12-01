@@ -1,0 +1,458 @@
+/*
+ * Tema claro do SystemOdont.
+ *
+ * Como funciona: no Tailwind v4 cada cor do tema vira uma variável
+ * (--color-fundo, --color-texto...) e as classes leem dessas variáveis.
+ * Aqui só trocamos o valor delas quando o <html> tem a classe "claro".
+ * Nenhuma tela precisa mudar.
+ *
+ * O escuro continua sendo o do seu estilo principal (não mexemos nele).
+ */
+
+/* Balão das mensagens enviadas no chat (verde do WhatsApp em cada tema) */
+:root {
+  --cor-bolha: #124b3c;
+}
+
+html.claro {
+  color-scheme: light;
+
+  /*
+   * Superfícies "cor de consultório": verde-água acinzentado bem suave.
+   * Nada de branco puro — cansa a vista e ofusca na tela.
+   */
+  --color-fundo: #e1e9e8;
+  --color-superficie: #f4f8f7;
+  --color-elevado: #f9fbfb;
+  --color-borda: #d2dedc;
+  --color-borda-forte: #b9cac7;
+
+  /* Texto num verde-petróleo bem escuro (mais macio que preto) */
+  --color-texto: #10292b;
+  --color-texto-suave: #3f5a58;
+  --color-texto-apagado: #56706d;
+
+  /* Dourado da marca, mais fechado para aparecer no fundo claro */
+  /* (como texto e ícone; botões dourados ganham um dourado mais vivo lá embaixo) */
+  --color-ouro: #946d0f;
+  --color-ouro-escuro: #7d5c0c;
+  --color-ouro-claro: #6a4e09;
+
+  /* Cores de estado com contraste para fundo claro */
+  --color-ciano: #0b7590;
+  --color-sucesso: #047857;
+  --color-perigo: #c42020;
+  --color-aviso: #a14a07;
+  --color-info: #1d4ed8;
+  --color-azul: #2563eb;
+  --color-grafico-3: #7c3aed;
+
+  /*
+   * As telas usam "branco transparente" para realçar coisas no escuro
+   * (bg-white/3, hover:bg-white/8...). No claro, esse realce vira
+   * tinta verde-petróleo transparente — os destaques ficam no tom da clínica.
+   */
+  --color-white: #0f3a37;
+
+  /* Sombras e o fundo atrás das janelas ficam mais leves */
+  --color-black: #2d4a47;
+
+  --cor-bolha: #cdeedd;
+}
+
+/* Branco de verdade continua branco (texto de botão vermelho, bolinha do interruptor, prévia da impressão) */
+html.claro .text-white {
+  color: #ffffff;
+}
+html.claro .bg-white {
+  background-color: #fafcfb;
+}
+
+/* Texto escuro sobre botões dourados/verdes ("text-fundo") */
+html.claro .text-fundo {
+  color: #1c1404;
+}
+
+/* Calendário dos campos de data no padrão do tema */
+html.claro .scheme-dark {
+  color-scheme: light;
+}
+
+/*
+ * Profundidade: no claro os cartões ganham uma sombra verde-petróleo bem leve,
+ * em vez de depender só da borda. Quem já tem sombra própria fica como está.
+ */
+html.claro [class*="bg-superficie"][class*="rounded-"][class*="border"]:not([class*="shadow"]),
+html.claro [class*="bg-elevado"][class*="rounded-"][class*="border"]:not([class*="shadow"]) {
+  box-shadow:
+    0 1px 2px rgb(16 41 43 / 0.04),
+    0 6px 20px -10px rgb(16 41 43 / 0.12);
+}
+
+/* Campos de texto: fundo levemente mais claro que o cartão, foco em verde-água */
+html.claro input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.claro textarea,
+html.claro select {
+  caret-color: #0b7590;
+}
+
+/* =====================================================================
+   CONFORTO NO CLARO
+   ===================================================================== */
+
+/*
+ * 1. Cartões sólidos. No escuro eles são "vidro" (bg-superficie/60); no claro
+ *    o vidro deixa tudo com cara de neblina. Aqui viram papel macio.
+ */
+html.claro :is([class^="bg-superficie/"], [class*=" bg-superficie/"]) {
+  background-color: var(--color-superficie);
+}
+html.claro :is([class^="bg-elevado/"], [class*=" bg-elevado/"]) {
+  background-color: var(--color-elevado);
+}
+
+/*
+ * 2. Campos de digitar mais claros que o cartão: o olho entende na hora
+ *    "aqui eu escrevo". No foco, uma borda verde-água.
+ */
+html.claro :is([class^="bg-white/"], [class*=" bg-white/"]):has(> input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), > textarea),
+html.claro :is(input, textarea, select):is([class^="bg-white/"], [class*=" bg-white/"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  background-color: #fcfefd;
+}
+html.claro :is([class^="bg-white/"], [class*=" bg-white/"]):has(> input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), > textarea):focus-within {
+  background-color: #ffffff;
+}
+
+/* 3. Botões e marcadores dourados: dourado mais vivo e limpo, texto escuro bem legível */
+html.claro .bg-ouro {
+  background-color: #c6972c;
+}
+html.claro .from-ouro {
+  --tw-gradient-from: #cfa138;
+}
+html.claro .to-ouro-escuro {
+  --tw-gradient-to: #b2851f;
+}
+html.claro :is(.shadow-ouro\/20, .shadow-ouro\/25, .shadow-ouro\/30) {
+  --tw-shadow-color: rgb(178 133 31 / 0.28);
+}
+
+/*
+ * 4. Fundo atrás das janelas (modais): no escuro é uma cortina preta;
+ *    no claro vira um véu verde-água translúcido com desfoque — sem "apagar a luz".
+ */
+html.claro .fixed.inset-0:is([class^="bg-black/"], [class*=" bg-black/"]) {
+  background-color: rgb(20 48 46 / 0.3);
+  backdrop-filter: blur(4px);
+}
+
+/* 5. Rodapés e faixas "rebaixadas" (bg-black/10..25): um verde-água bem leve, não cinza-chumbo */
+html.claro :is([class*="bg-black/1"], [class*="bg-black/2"]):not(.fixed) {
+  background-color: rgb(15 58 55 / 0.045);
+}
+
+/* 6. Janelas e menus flutuantes destacados do fundo (sombra macia e borda nítida) */
+html.claro [role="dialog"]:not(.fixed.inset-0),
+html.claro [role="listbox"],
+html.claro [role="menu"],
+html.claro [data-radix-popper-content-wrapper] > * {
+  box-shadow:
+    0 2px 6px rgb(16 41 43 / 0.06),
+    0 24px 56px -16px rgb(16 41 43 / 0.28);
+}
+
+/* 7. Foco do teclado visível e no tom da clínica */
+html.claro :focus-visible {
+  outline-color: #0b7590;
+}
+
+/* 8. Cartões clicáveis: ao passar o mouse sobem um pouquinho a sombra */
+html.claro :is(a, button)[class*="rounded-"][class*="border"]:not([class*="shadow"]):hover {
+  box-shadow: 0 8px 22px -12px rgb(16 41 43 / 0.22);
+}
+
+/* 9. Linhas divisórias mais suaves (menos "grade" na tela) */
+html.claro :is(.divide-borda, .divide-y) > :not(:last-child) {
+  border-color: rgb(16 58 55 / 0.09);
+}
+
+/*
+ * 10. Destaques coloridos em tons pastel limpos (cartão escolhido, item ativo,
+ *     pago, vencido, confirmado, faltou...). Cor transparente sobre o
+ *     verde-acinzentado ficava "suja" (o dourado virava cor de oliva).
+ *     Só os tons fracos (/3 a /25); barras e botões fortes continuam iguais.
+ */
+
+html.claro :is([class*=" bg-ouro/3 "], [class$=" bg-ouro/3"], [class^="bg-ouro/3 "], [class*=" bg-ouro/4 "], [class$=" bg-ouro/4"], [class^="bg-ouro/4 "], [class*=" bg-ouro/5 "], [class$=" bg-ouro/5"], [class^="bg-ouro/5 "], [class*=" bg-ouro/6 "], [class$=" bg-ouro/6"], [class^="bg-ouro/6 "], [class*=" bg-ouro/8 "], [class$=" bg-ouro/8"], [class^="bg-ouro/8 "], [class*=" bg-ouro/10 "], [class$=" bg-ouro/10"], [class^="bg-ouro/10 "], [class*=" bg-ouro/12 "], [class$=" bg-ouro/12"], [class^="bg-ouro/12 "], [class*=" bg-ouro/15 "], [class$=" bg-ouro/15"], [class^="bg-ouro/15 "], [class*=" bg-ouro/18 "], [class$=" bg-ouro/18"], [class^="bg-ouro/18 "], [class*=" bg-ouro/20 "], [class$=" bg-ouro/20"], [class^="bg-ouro/20 "], [class*=" bg-ouro/25 "], [class$=" bg-ouro/25"], [class^="bg-ouro/25 "]) {
+  background-color: #f4ecd6;
+}
+
+html.claro :is([class*=" bg-ouro/3 "], [class$=" bg-ouro/3"], [class^="bg-ouro/3 "], [class*=" bg-ouro/4 "], [class$=" bg-ouro/4"], [class^="bg-ouro/4 "], [class*=" bg-ouro/5 "], [class$=" bg-ouro/5"], [class^="bg-ouro/5 "], [class*=" bg-ouro/6 "], [class$=" bg-ouro/6"], [class^="bg-ouro/6 "], [class*=" bg-ouro/8 "], [class$=" bg-ouro/8"], [class^="bg-ouro/8 "], [class*=" bg-ouro/10 "], [class$=" bg-ouro/10"], [class^="bg-ouro/10 "], [class*=" bg-ouro/12 "], [class$=" bg-ouro/12"], [class^="bg-ouro/12 "], [class*=" bg-ouro/15 "], [class$=" bg-ouro/15"], [class^="bg-ouro/15 "], [class*=" bg-ouro/18 "], [class$=" bg-ouro/18"], [class^="bg-ouro/18 "], [class*=" bg-ouro/20 "], [class$=" bg-ouro/20"], [class^="bg-ouro/20 "], [class*=" bg-ouro/25 "], [class$=" bg-ouro/25"], [class^="bg-ouro/25 "])[class*="size-"] {
+  background-color: #efe3c2;
+}
+
+html.claro :is([class*=" border-ouro/3 "], [class$=" border-ouro/3"], [class^="border-ouro/3 "], [class*=" border-ouro/4 "], [class$=" border-ouro/4"], [class^="border-ouro/4 "], [class*=" border-ouro/5 "], [class$=" border-ouro/5"], [class^="border-ouro/5 "], [class*=" border-ouro/6 "], [class$=" border-ouro/6"], [class^="border-ouro/6 "], [class*=" border-ouro/8 "], [class$=" border-ouro/8"], [class^="border-ouro/8 "], [class*=" border-ouro/10 "], [class$=" border-ouro/10"], [class^="border-ouro/10 "], [class*=" border-ouro/12 "], [class$=" border-ouro/12"], [class^="border-ouro/12 "], [class*=" border-ouro/15 "], [class$=" border-ouro/15"], [class^="border-ouro/15 "], [class*=" border-ouro/18 "], [class$=" border-ouro/18"], [class^="border-ouro/18 "], [class*=" border-ouro/20 "], [class$=" border-ouro/20"], [class^="border-ouro/20 "], [class*=" border-ouro/25 "], [class$=" border-ouro/25"], [class^="border-ouro/25 "], [class*=" border-ouro/30 "], [class$=" border-ouro/30"], [class^="border-ouro/30 "], [class*=" border-ouro/35 "], [class$=" border-ouro/35"], [class^="border-ouro/35 "], [class*=" border-ouro/40 "], [class$=" border-ouro/40"], [class^="border-ouro/40 "]) {
+  border-color: #dcc58c;
+}
+
+html.claro :is([class*=" from-ouro/3 "], [class$=" from-ouro/3"], [class^="from-ouro/3 "], [class*=" from-ouro/4 "], [class$=" from-ouro/4"], [class^="from-ouro/4 "], [class*=" from-ouro/5 "], [class$=" from-ouro/5"], [class^="from-ouro/5 "], [class*=" from-ouro/6 "], [class$=" from-ouro/6"], [class^="from-ouro/6 "], [class*=" from-ouro/8 "], [class$=" from-ouro/8"], [class^="from-ouro/8 "], [class*=" from-ouro/10 "], [class$=" from-ouro/10"], [class^="from-ouro/10 "], [class*=" from-ouro/12 "], [class$=" from-ouro/12"], [class^="from-ouro/12 "], [class*=" from-ouro/15 "], [class$=" from-ouro/15"], [class^="from-ouro/15 "], [class*=" from-ouro/18 "], [class$=" from-ouro/18"], [class^="from-ouro/18 "], [class*=" from-ouro/20 "], [class$=" from-ouro/20"], [class^="from-ouro/20 "], [class*=" from-ouro/25 "], [class$=" from-ouro/25"], [class^="from-ouro/25 "]) {
+  --tw-gradient-from: #f2e8cd;
+}
+
+html.claro :is([class*=" via-ouro/3 "], [class$=" via-ouro/3"], [class^="via-ouro/3 "], [class*=" via-ouro/4 "], [class$=" via-ouro/4"], [class^="via-ouro/4 "], [class*=" via-ouro/5 "], [class$=" via-ouro/5"], [class^="via-ouro/5 "], [class*=" via-ouro/6 "], [class$=" via-ouro/6"], [class^="via-ouro/6 "], [class*=" via-ouro/8 "], [class$=" via-ouro/8"], [class^="via-ouro/8 "], [class*=" via-ouro/10 "], [class$=" via-ouro/10"], [class^="via-ouro/10 "], [class*=" via-ouro/12 "], [class$=" via-ouro/12"], [class^="via-ouro/12 "], [class*=" via-ouro/15 "], [class$=" via-ouro/15"], [class^="via-ouro/15 "], [class*=" via-ouro/18 "], [class$=" via-ouro/18"], [class^="via-ouro/18 "], [class*=" via-ouro/20 "], [class$=" via-ouro/20"], [class^="via-ouro/20 "], [class*=" via-ouro/25 "], [class$=" via-ouro/25"], [class^="via-ouro/25 "]) {
+  --tw-gradient-via: #f2e8cd;
+}
+
+html.claro :is([class*=" bg-sucesso/3 "], [class$=" bg-sucesso/3"], [class^="bg-sucesso/3 "], [class*=" bg-sucesso/4 "], [class$=" bg-sucesso/4"], [class^="bg-sucesso/4 "], [class*=" bg-sucesso/5 "], [class$=" bg-sucesso/5"], [class^="bg-sucesso/5 "], [class*=" bg-sucesso/6 "], [class$=" bg-sucesso/6"], [class^="bg-sucesso/6 "], [class*=" bg-sucesso/8 "], [class$=" bg-sucesso/8"], [class^="bg-sucesso/8 "], [class*=" bg-sucesso/10 "], [class$=" bg-sucesso/10"], [class^="bg-sucesso/10 "], [class*=" bg-sucesso/12 "], [class$=" bg-sucesso/12"], [class^="bg-sucesso/12 "], [class*=" bg-sucesso/15 "], [class$=" bg-sucesso/15"], [class^="bg-sucesso/15 "], [class*=" bg-sucesso/18 "], [class$=" bg-sucesso/18"], [class^="bg-sucesso/18 "], [class*=" bg-sucesso/20 "], [class$=" bg-sucesso/20"], [class^="bg-sucesso/20 "], [class*=" bg-sucesso/25 "], [class$=" bg-sucesso/25"], [class^="bg-sucesso/25 "]) {
+  background-color: #e3f3eb;
+}
+
+html.claro :is([class*=" bg-sucesso/3 "], [class$=" bg-sucesso/3"], [class^="bg-sucesso/3 "], [class*=" bg-sucesso/4 "], [class$=" bg-sucesso/4"], [class^="bg-sucesso/4 "], [class*=" bg-sucesso/5 "], [class$=" bg-sucesso/5"], [class^="bg-sucesso/5 "], [class*=" bg-sucesso/6 "], [class$=" bg-sucesso/6"], [class^="bg-sucesso/6 "], [class*=" bg-sucesso/8 "], [class$=" bg-sucesso/8"], [class^="bg-sucesso/8 "], [class*=" bg-sucesso/10 "], [class$=" bg-sucesso/10"], [class^="bg-sucesso/10 "], [class*=" bg-sucesso/12 "], [class$=" bg-sucesso/12"], [class^="bg-sucesso/12 "], [class*=" bg-sucesso/15 "], [class$=" bg-sucesso/15"], [class^="bg-sucesso/15 "], [class*=" bg-sucesso/18 "], [class$=" bg-sucesso/18"], [class^="bg-sucesso/18 "], [class*=" bg-sucesso/20 "], [class$=" bg-sucesso/20"], [class^="bg-sucesso/20 "], [class*=" bg-sucesso/25 "], [class$=" bg-sucesso/25"], [class^="bg-sucesso/25 "])[class*="size-"] {
+  background-color: #d0eadf;
+}
+
+html.claro :is([class*=" border-sucesso/3 "], [class$=" border-sucesso/3"], [class^="border-sucesso/3 "], [class*=" border-sucesso/4 "], [class$=" border-sucesso/4"], [class^="border-sucesso/4 "], [class*=" border-sucesso/5 "], [class$=" border-sucesso/5"], [class^="border-sucesso/5 "], [class*=" border-sucesso/6 "], [class$=" border-sucesso/6"], [class^="border-sucesso/6 "], [class*=" border-sucesso/8 "], [class$=" border-sucesso/8"], [class^="border-sucesso/8 "], [class*=" border-sucesso/10 "], [class$=" border-sucesso/10"], [class^="border-sucesso/10 "], [class*=" border-sucesso/12 "], [class$=" border-sucesso/12"], [class^="border-sucesso/12 "], [class*=" border-sucesso/15 "], [class$=" border-sucesso/15"], [class^="border-sucesso/15 "], [class*=" border-sucesso/18 "], [class$=" border-sucesso/18"], [class^="border-sucesso/18 "], [class*=" border-sucesso/20 "], [class$=" border-sucesso/20"], [class^="border-sucesso/20 "], [class*=" border-sucesso/25 "], [class$=" border-sucesso/25"], [class^="border-sucesso/25 "], [class*=" border-sucesso/30 "], [class$=" border-sucesso/30"], [class^="border-sucesso/30 "], [class*=" border-sucesso/35 "], [class$=" border-sucesso/35"], [class^="border-sucesso/35 "], [class*=" border-sucesso/40 "], [class$=" border-sucesso/40"], [class^="border-sucesso/40 "]) {
+  border-color: #b5dcc9;
+}
+
+html.claro :is([class*=" from-sucesso/3 "], [class$=" from-sucesso/3"], [class^="from-sucesso/3 "], [class*=" from-sucesso/4 "], [class$=" from-sucesso/4"], [class^="from-sucesso/4 "], [class*=" from-sucesso/5 "], [class$=" from-sucesso/5"], [class^="from-sucesso/5 "], [class*=" from-sucesso/6 "], [class$=" from-sucesso/6"], [class^="from-sucesso/6 "], [class*=" from-sucesso/8 "], [class$=" from-sucesso/8"], [class^="from-sucesso/8 "], [class*=" from-sucesso/10 "], [class$=" from-sucesso/10"], [class^="from-sucesso/10 "], [class*=" from-sucesso/12 "], [class$=" from-sucesso/12"], [class^="from-sucesso/12 "], [class*=" from-sucesso/15 "], [class$=" from-sucesso/15"], [class^="from-sucesso/15 "], [class*=" from-sucesso/18 "], [class$=" from-sucesso/18"], [class^="from-sucesso/18 "], [class*=" from-sucesso/20 "], [class$=" from-sucesso/20"], [class^="from-sucesso/20 "], [class*=" from-sucesso/25 "], [class$=" from-sucesso/25"], [class^="from-sucesso/25 "]) {
+  --tw-gradient-from: #e3f3eb;
+}
+
+html.claro :is([class*=" via-sucesso/3 "], [class$=" via-sucesso/3"], [class^="via-sucesso/3 "], [class*=" via-sucesso/4 "], [class$=" via-sucesso/4"], [class^="via-sucesso/4 "], [class*=" via-sucesso/5 "], [class$=" via-sucesso/5"], [class^="via-sucesso/5 "], [class*=" via-sucesso/6 "], [class$=" via-sucesso/6"], [class^="via-sucesso/6 "], [class*=" via-sucesso/8 "], [class$=" via-sucesso/8"], [class^="via-sucesso/8 "], [class*=" via-sucesso/10 "], [class$=" via-sucesso/10"], [class^="via-sucesso/10 "], [class*=" via-sucesso/12 "], [class$=" via-sucesso/12"], [class^="via-sucesso/12 "], [class*=" via-sucesso/15 "], [class$=" via-sucesso/15"], [class^="via-sucesso/15 "], [class*=" via-sucesso/18 "], [class$=" via-sucesso/18"], [class^="via-sucesso/18 "], [class*=" via-sucesso/20 "], [class$=" via-sucesso/20"], [class^="via-sucesso/20 "], [class*=" via-sucesso/25 "], [class$=" via-sucesso/25"], [class^="via-sucesso/25 "]) {
+  --tw-gradient-via: #e3f3eb;
+}
+
+html.claro :is([class*=" bg-perigo/3 "], [class$=" bg-perigo/3"], [class^="bg-perigo/3 "], [class*=" bg-perigo/4 "], [class$=" bg-perigo/4"], [class^="bg-perigo/4 "], [class*=" bg-perigo/5 "], [class$=" bg-perigo/5"], [class^="bg-perigo/5 "], [class*=" bg-perigo/6 "], [class$=" bg-perigo/6"], [class^="bg-perigo/6 "], [class*=" bg-perigo/8 "], [class$=" bg-perigo/8"], [class^="bg-perigo/8 "], [class*=" bg-perigo/10 "], [class$=" bg-perigo/10"], [class^="bg-perigo/10 "], [class*=" bg-perigo/12 "], [class$=" bg-perigo/12"], [class^="bg-perigo/12 "], [class*=" bg-perigo/15 "], [class$=" bg-perigo/15"], [class^="bg-perigo/15 "], [class*=" bg-perigo/18 "], [class$=" bg-perigo/18"], [class^="bg-perigo/18 "], [class*=" bg-perigo/20 "], [class$=" bg-perigo/20"], [class^="bg-perigo/20 "], [class*=" bg-perigo/25 "], [class$=" bg-perigo/25"], [class^="bg-perigo/25 "]) {
+  background-color: #fbeae9;
+}
+
+html.claro :is([class*=" bg-perigo/3 "], [class$=" bg-perigo/3"], [class^="bg-perigo/3 "], [class*=" bg-perigo/4 "], [class$=" bg-perigo/4"], [class^="bg-perigo/4 "], [class*=" bg-perigo/5 "], [class$=" bg-perigo/5"], [class^="bg-perigo/5 "], [class*=" bg-perigo/6 "], [class$=" bg-perigo/6"], [class^="bg-perigo/6 "], [class*=" bg-perigo/8 "], [class$=" bg-perigo/8"], [class^="bg-perigo/8 "], [class*=" bg-perigo/10 "], [class$=" bg-perigo/10"], [class^="bg-perigo/10 "], [class*=" bg-perigo/12 "], [class$=" bg-perigo/12"], [class^="bg-perigo/12 "], [class*=" bg-perigo/15 "], [class$=" bg-perigo/15"], [class^="bg-perigo/15 "], [class*=" bg-perigo/18 "], [class$=" bg-perigo/18"], [class^="bg-perigo/18 "], [class*=" bg-perigo/20 "], [class$=" bg-perigo/20"], [class^="bg-perigo/20 "], [class*=" bg-perigo/25 "], [class$=" bg-perigo/25"], [class^="bg-perigo/25 "])[class*="size-"] {
+  background-color: #f5d9d7;
+}
+
+html.claro :is([class*=" border-perigo/3 "], [class$=" border-perigo/3"], [class^="border-perigo/3 "], [class*=" border-perigo/4 "], [class$=" border-perigo/4"], [class^="border-perigo/4 "], [class*=" border-perigo/5 "], [class$=" border-perigo/5"], [class^="border-perigo/5 "], [class*=" border-perigo/6 "], [class$=" border-perigo/6"], [class^="border-perigo/6 "], [class*=" border-perigo/8 "], [class$=" border-perigo/8"], [class^="border-perigo/8 "], [class*=" border-perigo/10 "], [class$=" border-perigo/10"], [class^="border-perigo/10 "], [class*=" border-perigo/12 "], [class$=" border-perigo/12"], [class^="border-perigo/12 "], [class*=" border-perigo/15 "], [class$=" border-perigo/15"], [class^="border-perigo/15 "], [class*=" border-perigo/18 "], [class$=" border-perigo/18"], [class^="border-perigo/18 "], [class*=" border-perigo/20 "], [class$=" border-perigo/20"], [class^="border-perigo/20 "], [class*=" border-perigo/25 "], [class$=" border-perigo/25"], [class^="border-perigo/25 "], [class*=" border-perigo/30 "], [class$=" border-perigo/30"], [class^="border-perigo/30 "], [class*=" border-perigo/35 "], [class$=" border-perigo/35"], [class^="border-perigo/35 "], [class*=" border-perigo/40 "], [class$=" border-perigo/40"], [class^="border-perigo/40 "]) {
+  border-color: #ebc0bc;
+}
+
+html.claro :is([class*=" from-perigo/3 "], [class$=" from-perigo/3"], [class^="from-perigo/3 "], [class*=" from-perigo/4 "], [class$=" from-perigo/4"], [class^="from-perigo/4 "], [class*=" from-perigo/5 "], [class$=" from-perigo/5"], [class^="from-perigo/5 "], [class*=" from-perigo/6 "], [class$=" from-perigo/6"], [class^="from-perigo/6 "], [class*=" from-perigo/8 "], [class$=" from-perigo/8"], [class^="from-perigo/8 "], [class*=" from-perigo/10 "], [class$=" from-perigo/10"], [class^="from-perigo/10 "], [class*=" from-perigo/12 "], [class$=" from-perigo/12"], [class^="from-perigo/12 "], [class*=" from-perigo/15 "], [class$=" from-perigo/15"], [class^="from-perigo/15 "], [class*=" from-perigo/18 "], [class$=" from-perigo/18"], [class^="from-perigo/18 "], [class*=" from-perigo/20 "], [class$=" from-perigo/20"], [class^="from-perigo/20 "], [class*=" from-perigo/25 "], [class$=" from-perigo/25"], [class^="from-perigo/25 "]) {
+  --tw-gradient-from: #fbeae9;
+}
+
+html.claro :is([class*=" via-perigo/3 "], [class$=" via-perigo/3"], [class^="via-perigo/3 "], [class*=" via-perigo/4 "], [class$=" via-perigo/4"], [class^="via-perigo/4 "], [class*=" via-perigo/5 "], [class$=" via-perigo/5"], [class^="via-perigo/5 "], [class*=" via-perigo/6 "], [class$=" via-perigo/6"], [class^="via-perigo/6 "], [class*=" via-perigo/8 "], [class$=" via-perigo/8"], [class^="via-perigo/8 "], [class*=" via-perigo/10 "], [class$=" via-perigo/10"], [class^="via-perigo/10 "], [class*=" via-perigo/12 "], [class$=" via-perigo/12"], [class^="via-perigo/12 "], [class*=" via-perigo/15 "], [class$=" via-perigo/15"], [class^="via-perigo/15 "], [class*=" via-perigo/18 "], [class$=" via-perigo/18"], [class^="via-perigo/18 "], [class*=" via-perigo/20 "], [class$=" via-perigo/20"], [class^="via-perigo/20 "], [class*=" via-perigo/25 "], [class$=" via-perigo/25"], [class^="via-perigo/25 "]) {
+  --tw-gradient-via: #fbeae9;
+}
+
+html.claro :is([class*=" bg-ciano/3 "], [class$=" bg-ciano/3"], [class^="bg-ciano/3 "], [class*=" bg-ciano/4 "], [class$=" bg-ciano/4"], [class^="bg-ciano/4 "], [class*=" bg-ciano/5 "], [class$=" bg-ciano/5"], [class^="bg-ciano/5 "], [class*=" bg-ciano/6 "], [class$=" bg-ciano/6"], [class^="bg-ciano/6 "], [class*=" bg-ciano/8 "], [class$=" bg-ciano/8"], [class^="bg-ciano/8 "], [class*=" bg-ciano/10 "], [class$=" bg-ciano/10"], [class^="bg-ciano/10 "], [class*=" bg-ciano/12 "], [class$=" bg-ciano/12"], [class^="bg-ciano/12 "], [class*=" bg-ciano/15 "], [class$=" bg-ciano/15"], [class^="bg-ciano/15 "], [class*=" bg-ciano/18 "], [class$=" bg-ciano/18"], [class^="bg-ciano/18 "], [class*=" bg-ciano/20 "], [class$=" bg-ciano/20"], [class^="bg-ciano/20 "], [class*=" bg-ciano/25 "], [class$=" bg-ciano/25"], [class^="bg-ciano/25 "]) {
+  background-color: #e0f0f3;
+}
+
+html.claro :is([class*=" bg-ciano/3 "], [class$=" bg-ciano/3"], [class^="bg-ciano/3 "], [class*=" bg-ciano/4 "], [class$=" bg-ciano/4"], [class^="bg-ciano/4 "], [class*=" bg-ciano/5 "], [class$=" bg-ciano/5"], [class^="bg-ciano/5 "], [class*=" bg-ciano/6 "], [class$=" bg-ciano/6"], [class^="bg-ciano/6 "], [class*=" bg-ciano/8 "], [class$=" bg-ciano/8"], [class^="bg-ciano/8 "], [class*=" bg-ciano/10 "], [class$=" bg-ciano/10"], [class^="bg-ciano/10 "], [class*=" bg-ciano/12 "], [class$=" bg-ciano/12"], [class^="bg-ciano/12 "], [class*=" bg-ciano/15 "], [class$=" bg-ciano/15"], [class^="bg-ciano/15 "], [class*=" bg-ciano/18 "], [class$=" bg-ciano/18"], [class^="bg-ciano/18 "], [class*=" bg-ciano/20 "], [class$=" bg-ciano/20"], [class^="bg-ciano/20 "], [class*=" bg-ciano/25 "], [class$=" bg-ciano/25"], [class^="bg-ciano/25 "])[class*="size-"] {
+  background-color: #cde5eb;
+}
+
+html.claro :is([class*=" border-ciano/3 "], [class$=" border-ciano/3"], [class^="border-ciano/3 "], [class*=" border-ciano/4 "], [class$=" border-ciano/4"], [class^="border-ciano/4 "], [class*=" border-ciano/5 "], [class$=" border-ciano/5"], [class^="border-ciano/5 "], [class*=" border-ciano/6 "], [class$=" border-ciano/6"], [class^="border-ciano/6 "], [class*=" border-ciano/8 "], [class$=" border-ciano/8"], [class^="border-ciano/8 "], [class*=" border-ciano/10 "], [class$=" border-ciano/10"], [class^="border-ciano/10 "], [class*=" border-ciano/12 "], [class$=" border-ciano/12"], [class^="border-ciano/12 "], [class*=" border-ciano/15 "], [class$=" border-ciano/15"], [class^="border-ciano/15 "], [class*=" border-ciano/18 "], [class$=" border-ciano/18"], [class^="border-ciano/18 "], [class*=" border-ciano/20 "], [class$=" border-ciano/20"], [class^="border-ciano/20 "], [class*=" border-ciano/25 "], [class$=" border-ciano/25"], [class^="border-ciano/25 "], [class*=" border-ciano/30 "], [class$=" border-ciano/30"], [class^="border-ciano/30 "], [class*=" border-ciano/35 "], [class$=" border-ciano/35"], [class^="border-ciano/35 "], [class*=" border-ciano/40 "], [class$=" border-ciano/40"], [class^="border-ciano/40 "]) {
+  border-color: #b0d5de;
+}
+
+html.claro :is([class*=" from-ciano/3 "], [class$=" from-ciano/3"], [class^="from-ciano/3 "], [class*=" from-ciano/4 "], [class$=" from-ciano/4"], [class^="from-ciano/4 "], [class*=" from-ciano/5 "], [class$=" from-ciano/5"], [class^="from-ciano/5 "], [class*=" from-ciano/6 "], [class$=" from-ciano/6"], [class^="from-ciano/6 "], [class*=" from-ciano/8 "], [class$=" from-ciano/8"], [class^="from-ciano/8 "], [class*=" from-ciano/10 "], [class$=" from-ciano/10"], [class^="from-ciano/10 "], [class*=" from-ciano/12 "], [class$=" from-ciano/12"], [class^="from-ciano/12 "], [class*=" from-ciano/15 "], [class$=" from-ciano/15"], [class^="from-ciano/15 "], [class*=" from-ciano/18 "], [class$=" from-ciano/18"], [class^="from-ciano/18 "], [class*=" from-ciano/20 "], [class$=" from-ciano/20"], [class^="from-ciano/20 "], [class*=" from-ciano/25 "], [class$=" from-ciano/25"], [class^="from-ciano/25 "]) {
+  --tw-gradient-from: #e0f0f3;
+}
+
+html.claro :is([class*=" via-ciano/3 "], [class$=" via-ciano/3"], [class^="via-ciano/3 "], [class*=" via-ciano/4 "], [class$=" via-ciano/4"], [class^="via-ciano/4 "], [class*=" via-ciano/5 "], [class$=" via-ciano/5"], [class^="via-ciano/5 "], [class*=" via-ciano/6 "], [class$=" via-ciano/6"], [class^="via-ciano/6 "], [class*=" via-ciano/8 "], [class$=" via-ciano/8"], [class^="via-ciano/8 "], [class*=" via-ciano/10 "], [class$=" via-ciano/10"], [class^="via-ciano/10 "], [class*=" via-ciano/12 "], [class$=" via-ciano/12"], [class^="via-ciano/12 "], [class*=" via-ciano/15 "], [class$=" via-ciano/15"], [class^="via-ciano/15 "], [class*=" via-ciano/18 "], [class$=" via-ciano/18"], [class^="via-ciano/18 "], [class*=" via-ciano/20 "], [class$=" via-ciano/20"], [class^="via-ciano/20 "], [class*=" via-ciano/25 "], [class$=" via-ciano/25"], [class^="via-ciano/25 "]) {
+  --tw-gradient-via: #e0f0f3;
+}
+
+html.claro :is([class*=" bg-aviso/3 "], [class$=" bg-aviso/3"], [class^="bg-aviso/3 "], [class*=" bg-aviso/4 "], [class$=" bg-aviso/4"], [class^="bg-aviso/4 "], [class*=" bg-aviso/5 "], [class$=" bg-aviso/5"], [class^="bg-aviso/5 "], [class*=" bg-aviso/6 "], [class$=" bg-aviso/6"], [class^="bg-aviso/6 "], [class*=" bg-aviso/8 "], [class$=" bg-aviso/8"], [class^="bg-aviso/8 "], [class*=" bg-aviso/10 "], [class$=" bg-aviso/10"], [class^="bg-aviso/10 "], [class*=" bg-aviso/12 "], [class$=" bg-aviso/12"], [class^="bg-aviso/12 "], [class*=" bg-aviso/15 "], [class$=" bg-aviso/15"], [class^="bg-aviso/15 "], [class*=" bg-aviso/18 "], [class$=" bg-aviso/18"], [class^="bg-aviso/18 "], [class*=" bg-aviso/20 "], [class$=" bg-aviso/20"], [class^="bg-aviso/20 "], [class*=" bg-aviso/25 "], [class$=" bg-aviso/25"], [class^="bg-aviso/25 "]) {
+  background-color: #fcede0;
+}
+
+html.claro :is([class*=" bg-aviso/3 "], [class$=" bg-aviso/3"], [class^="bg-aviso/3 "], [class*=" bg-aviso/4 "], [class$=" bg-aviso/4"], [class^="bg-aviso/4 "], [class*=" bg-aviso/5 "], [class$=" bg-aviso/5"], [class^="bg-aviso/5 "], [class*=" bg-aviso/6 "], [class$=" bg-aviso/6"], [class^="bg-aviso/6 "], [class*=" bg-aviso/8 "], [class$=" bg-aviso/8"], [class^="bg-aviso/8 "], [class*=" bg-aviso/10 "], [class$=" bg-aviso/10"], [class^="bg-aviso/10 "], [class*=" bg-aviso/12 "], [class$=" bg-aviso/12"], [class^="bg-aviso/12 "], [class*=" bg-aviso/15 "], [class$=" bg-aviso/15"], [class^="bg-aviso/15 "], [class*=" bg-aviso/18 "], [class$=" bg-aviso/18"], [class^="bg-aviso/18 "], [class*=" bg-aviso/20 "], [class$=" bg-aviso/20"], [class^="bg-aviso/20 "], [class*=" bg-aviso/25 "], [class$=" bg-aviso/25"], [class^="bg-aviso/25 "])[class*="size-"] {
+  background-color: #f6dfc6;
+}
+
+html.claro :is([class*=" border-aviso/3 "], [class$=" border-aviso/3"], [class^="border-aviso/3 "], [class*=" border-aviso/4 "], [class$=" border-aviso/4"], [class^="border-aviso/4 "], [class*=" border-aviso/5 "], [class$=" border-aviso/5"], [class^="border-aviso/5 "], [class*=" border-aviso/6 "], [class$=" border-aviso/6"], [class^="border-aviso/6 "], [class*=" border-aviso/8 "], [class$=" border-aviso/8"], [class^="border-aviso/8 "], [class*=" border-aviso/10 "], [class$=" border-aviso/10"], [class^="border-aviso/10 "], [class*=" border-aviso/12 "], [class$=" border-aviso/12"], [class^="border-aviso/12 "], [class*=" border-aviso/15 "], [class$=" border-aviso/15"], [class^="border-aviso/15 "], [class*=" border-aviso/18 "], [class$=" border-aviso/18"], [class^="border-aviso/18 "], [class*=" border-aviso/20 "], [class$=" border-aviso/20"], [class^="border-aviso/20 "], [class*=" border-aviso/25 "], [class$=" border-aviso/25"], [class^="border-aviso/25 "], [class*=" border-aviso/30 "], [class$=" border-aviso/30"], [class^="border-aviso/30 "], [class*=" border-aviso/35 "], [class$=" border-aviso/35"], [class^="border-aviso/35 "], [class*=" border-aviso/40 "], [class$=" border-aviso/40"], [class^="border-aviso/40 "]) {
+  border-color: #ebc9a4;
+}
+
+html.claro :is([class*=" from-aviso/3 "], [class$=" from-aviso/3"], [class^="from-aviso/3 "], [class*=" from-aviso/4 "], [class$=" from-aviso/4"], [class^="from-aviso/4 "], [class*=" from-aviso/5 "], [class$=" from-aviso/5"], [class^="from-aviso/5 "], [class*=" from-aviso/6 "], [class$=" from-aviso/6"], [class^="from-aviso/6 "], [class*=" from-aviso/8 "], [class$=" from-aviso/8"], [class^="from-aviso/8 "], [class*=" from-aviso/10 "], [class$=" from-aviso/10"], [class^="from-aviso/10 "], [class*=" from-aviso/12 "], [class$=" from-aviso/12"], [class^="from-aviso/12 "], [class*=" from-aviso/15 "], [class$=" from-aviso/15"], [class^="from-aviso/15 "], [class*=" from-aviso/18 "], [class$=" from-aviso/18"], [class^="from-aviso/18 "], [class*=" from-aviso/20 "], [class$=" from-aviso/20"], [class^="from-aviso/20 "], [class*=" from-aviso/25 "], [class$=" from-aviso/25"], [class^="from-aviso/25 "]) {
+  --tw-gradient-from: #fcede0;
+}
+
+html.claro :is([class*=" via-aviso/3 "], [class$=" via-aviso/3"], [class^="via-aviso/3 "], [class*=" via-aviso/4 "], [class$=" via-aviso/4"], [class^="via-aviso/4 "], [class*=" via-aviso/5 "], [class$=" via-aviso/5"], [class^="via-aviso/5 "], [class*=" via-aviso/6 "], [class$=" via-aviso/6"], [class^="via-aviso/6 "], [class*=" via-aviso/8 "], [class$=" via-aviso/8"], [class^="via-aviso/8 "], [class*=" via-aviso/10 "], [class$=" via-aviso/10"], [class^="via-aviso/10 "], [class*=" via-aviso/12 "], [class$=" via-aviso/12"], [class^="via-aviso/12 "], [class*=" via-aviso/15 "], [class$=" via-aviso/15"], [class^="via-aviso/15 "], [class*=" via-aviso/18 "], [class$=" via-aviso/18"], [class^="via-aviso/18 "], [class*=" via-aviso/20 "], [class$=" via-aviso/20"], [class^="via-aviso/20 "], [class*=" via-aviso/25 "], [class$=" via-aviso/25"], [class^="via-aviso/25 "]) {
+  --tw-gradient-via: #fcede0;
+}
+
+html.claro :is([class*=" bg-info/3 "], [class$=" bg-info/3"], [class^="bg-info/3 "], [class*=" bg-info/4 "], [class$=" bg-info/4"], [class^="bg-info/4 "], [class*=" bg-info/5 "], [class$=" bg-info/5"], [class^="bg-info/5 "], [class*=" bg-info/6 "], [class$=" bg-info/6"], [class^="bg-info/6 "], [class*=" bg-info/8 "], [class$=" bg-info/8"], [class^="bg-info/8 "], [class*=" bg-info/10 "], [class$=" bg-info/10"], [class^="bg-info/10 "], [class*=" bg-info/12 "], [class$=" bg-info/12"], [class^="bg-info/12 "], [class*=" bg-info/15 "], [class$=" bg-info/15"], [class^="bg-info/15 "], [class*=" bg-info/18 "], [class$=" bg-info/18"], [class^="bg-info/18 "], [class*=" bg-info/20 "], [class$=" bg-info/20"], [class^="bg-info/20 "], [class*=" bg-info/25 "], [class$=" bg-info/25"], [class^="bg-info/25 "]) {
+  background-color: #e6edfc;
+}
+
+html.claro :is([class*=" bg-info/3 "], [class$=" bg-info/3"], [class^="bg-info/3 "], [class*=" bg-info/4 "], [class$=" bg-info/4"], [class^="bg-info/4 "], [class*=" bg-info/5 "], [class$=" bg-info/5"], [class^="bg-info/5 "], [class*=" bg-info/6 "], [class$=" bg-info/6"], [class^="bg-info/6 "], [class*=" bg-info/8 "], [class$=" bg-info/8"], [class^="bg-info/8 "], [class*=" bg-info/10 "], [class$=" bg-info/10"], [class^="bg-info/10 "], [class*=" bg-info/12 "], [class$=" bg-info/12"], [class^="bg-info/12 "], [class*=" bg-info/15 "], [class$=" bg-info/15"], [class^="bg-info/15 "], [class*=" bg-info/18 "], [class$=" bg-info/18"], [class^="bg-info/18 "], [class*=" bg-info/20 "], [class$=" bg-info/20"], [class^="bg-info/20 "], [class*=" bg-info/25 "], [class$=" bg-info/25"], [class^="bg-info/25 "])[class*="size-"] {
+  background-color: #d7e2fa;
+}
+
+html.claro :is([class*=" border-info/3 "], [class$=" border-info/3"], [class^="border-info/3 "], [class*=" border-info/4 "], [class$=" border-info/4"], [class^="border-info/4 "], [class*=" border-info/5 "], [class$=" border-info/5"], [class^="border-info/5 "], [class*=" border-info/6 "], [class$=" border-info/6"], [class^="border-info/6 "], [class*=" border-info/8 "], [class$=" border-info/8"], [class^="border-info/8 "], [class*=" border-info/10 "], [class$=" border-info/10"], [class^="border-info/10 "], [class*=" border-info/12 "], [class$=" border-info/12"], [class^="border-info/12 "], [class*=" border-info/15 "], [class$=" border-info/15"], [class^="border-info/15 "], [class*=" border-info/18 "], [class$=" border-info/18"], [class^="border-info/18 "], [class*=" border-info/20 "], [class$=" border-info/20"], [class^="border-info/20 "], [class*=" border-info/25 "], [class$=" border-info/25"], [class^="border-info/25 "], [class*=" border-info/30 "], [class$=" border-info/30"], [class^="border-info/30 "], [class*=" border-info/35 "], [class$=" border-info/35"], [class^="border-info/35 "], [class*=" border-info/40 "], [class$=" border-info/40"], [class^="border-info/40 "]) {
+  border-color: #bccdf3;
+}
+
+html.claro :is([class*=" from-info/3 "], [class$=" from-info/3"], [class^="from-info/3 "], [class*=" from-info/4 "], [class$=" from-info/4"], [class^="from-info/4 "], [class*=" from-info/5 "], [class$=" from-info/5"], [class^="from-info/5 "], [class*=" from-info/6 "], [class$=" from-info/6"], [class^="from-info/6 "], [class*=" from-info/8 "], [class$=" from-info/8"], [class^="from-info/8 "], [class*=" from-info/10 "], [class$=" from-info/10"], [class^="from-info/10 "], [class*=" from-info/12 "], [class$=" from-info/12"], [class^="from-info/12 "], [class*=" from-info/15 "], [class$=" from-info/15"], [class^="from-info/15 "], [class*=" from-info/18 "], [class$=" from-info/18"], [class^="from-info/18 "], [class*=" from-info/20 "], [class$=" from-info/20"], [class^="from-info/20 "], [class*=" from-info/25 "], [class$=" from-info/25"], [class^="from-info/25 "]) {
+  --tw-gradient-from: #e6edfc;
+}
+
+html.claro :is([class*=" via-info/3 "], [class$=" via-info/3"], [class^="via-info/3 "], [class*=" via-info/4 "], [class$=" via-info/4"], [class^="via-info/4 "], [class*=" via-info/5 "], [class$=" via-info/5"], [class^="via-info/5 "], [class*=" via-info/6 "], [class$=" via-info/6"], [class^="via-info/6 "], [class*=" via-info/8 "], [class$=" via-info/8"], [class^="via-info/8 "], [class*=" via-info/10 "], [class$=" via-info/10"], [class^="via-info/10 "], [class*=" via-info/12 "], [class$=" via-info/12"], [class^="via-info/12 "], [class*=" via-info/15 "], [class$=" via-info/15"], [class^="via-info/15 "], [class*=" via-info/18 "], [class$=" via-info/18"], [class^="via-info/18 "], [class*=" via-info/20 "], [class$=" via-info/20"], [class^="via-info/20 "], [class*=" via-info/25 "], [class$=" via-info/25"], [class^="via-info/25 "]) {
+  --tw-gradient-via: #e6edfc;
+}
+
+html.claro :is([class*=" bg-grafico-3/3 "], [class$=" bg-grafico-3/3"], [class^="bg-grafico-3/3 "], [class*=" bg-grafico-3/4 "], [class$=" bg-grafico-3/4"], [class^="bg-grafico-3/4 "], [class*=" bg-grafico-3/5 "], [class$=" bg-grafico-3/5"], [class^="bg-grafico-3/5 "], [class*=" bg-grafico-3/6 "], [class$=" bg-grafico-3/6"], [class^="bg-grafico-3/6 "], [class*=" bg-grafico-3/8 "], [class$=" bg-grafico-3/8"], [class^="bg-grafico-3/8 "], [class*=" bg-grafico-3/10 "], [class$=" bg-grafico-3/10"], [class^="bg-grafico-3/10 "], [class*=" bg-grafico-3/12 "], [class$=" bg-grafico-3/12"], [class^="bg-grafico-3/12 "], [class*=" bg-grafico-3/15 "], [class$=" bg-grafico-3/15"], [class^="bg-grafico-3/15 "], [class*=" bg-grafico-3/18 "], [class$=" bg-grafico-3/18"], [class^="bg-grafico-3/18 "], [class*=" bg-grafico-3/20 "], [class$=" bg-grafico-3/20"], [class^="bg-grafico-3/20 "], [class*=" bg-grafico-3/25 "], [class$=" bg-grafico-3/25"], [class^="bg-grafico-3/25 "]) {
+  background-color: #efe9fc;
+}
+
+html.claro :is([class*=" bg-grafico-3/3 "], [class$=" bg-grafico-3/3"], [class^="bg-grafico-3/3 "], [class*=" bg-grafico-3/4 "], [class$=" bg-grafico-3/4"], [class^="bg-grafico-3/4 "], [class*=" bg-grafico-3/5 "], [class$=" bg-grafico-3/5"], [class^="bg-grafico-3/5 "], [class*=" bg-grafico-3/6 "], [class$=" bg-grafico-3/6"], [class^="bg-grafico-3/6 "], [class*=" bg-grafico-3/8 "], [class$=" bg-grafico-3/8"], [class^="bg-grafico-3/8 "], [class*=" bg-grafico-3/10 "], [class$=" bg-grafico-3/10"], [class^="bg-grafico-3/10 "], [class*=" bg-grafico-3/12 "], [class$=" bg-grafico-3/12"], [class^="bg-grafico-3/12 "], [class*=" bg-grafico-3/15 "], [class$=" bg-grafico-3/15"], [class^="bg-grafico-3/15 "], [class*=" bg-grafico-3/18 "], [class$=" bg-grafico-3/18"], [class^="bg-grafico-3/18 "], [class*=" bg-grafico-3/20 "], [class$=" bg-grafico-3/20"], [class^="bg-grafico-3/20 "], [class*=" bg-grafico-3/25 "], [class$=" bg-grafico-3/25"], [class^="bg-grafico-3/25 "])[class*="size-"] {
+  background-color: #e3dafa;
+}
+
+html.claro :is([class*=" border-grafico-3/3 "], [class$=" border-grafico-3/3"], [class^="border-grafico-3/3 "], [class*=" border-grafico-3/4 "], [class$=" border-grafico-3/4"], [class^="border-grafico-3/4 "], [class*=" border-grafico-3/5 "], [class$=" border-grafico-3/5"], [class^="border-grafico-3/5 "], [class*=" border-grafico-3/6 "], [class$=" border-grafico-3/6"], [class^="border-grafico-3/6 "], [class*=" border-grafico-3/8 "], [class$=" border-grafico-3/8"], [class^="border-grafico-3/8 "], [class*=" border-grafico-3/10 "], [class$=" border-grafico-3/10"], [class^="border-grafico-3/10 "], [class*=" border-grafico-3/12 "], [class$=" border-grafico-3/12"], [class^="border-grafico-3/12 "], [class*=" border-grafico-3/15 "], [class$=" border-grafico-3/15"], [class^="border-grafico-3/15 "], [class*=" border-grafico-3/18 "], [class$=" border-grafico-3/18"], [class^="border-grafico-3/18 "], [class*=" border-grafico-3/20 "], [class$=" border-grafico-3/20"], [class^="border-grafico-3/20 "], [class*=" border-grafico-3/25 "], [class$=" border-grafico-3/25"], [class^="border-grafico-3/25 "], [class*=" border-grafico-3/30 "], [class$=" border-grafico-3/30"], [class^="border-grafico-3/30 "], [class*=" border-grafico-3/35 "], [class$=" border-grafico-3/35"], [class^="border-grafico-3/35 "], [class*=" border-grafico-3/40 "], [class$=" border-grafico-3/40"], [class^="border-grafico-3/40 "]) {
+  border-color: #cfc0f2;
+}
+
+html.claro :is([class*=" from-grafico-3/3 "], [class$=" from-grafico-3/3"], [class^="from-grafico-3/3 "], [class*=" from-grafico-3/4 "], [class$=" from-grafico-3/4"], [class^="from-grafico-3/4 "], [class*=" from-grafico-3/5 "], [class$=" from-grafico-3/5"], [class^="from-grafico-3/5 "], [class*=" from-grafico-3/6 "], [class$=" from-grafico-3/6"], [class^="from-grafico-3/6 "], [class*=" from-grafico-3/8 "], [class$=" from-grafico-3/8"], [class^="from-grafico-3/8 "], [class*=" from-grafico-3/10 "], [class$=" from-grafico-3/10"], [class^="from-grafico-3/10 "], [class*=" from-grafico-3/12 "], [class$=" from-grafico-3/12"], [class^="from-grafico-3/12 "], [class*=" from-grafico-3/15 "], [class$=" from-grafico-3/15"], [class^="from-grafico-3/15 "], [class*=" from-grafico-3/18 "], [class$=" from-grafico-3/18"], [class^="from-grafico-3/18 "], [class*=" from-grafico-3/20 "], [class$=" from-grafico-3/20"], [class^="from-grafico-3/20 "], [class*=" from-grafico-3/25 "], [class$=" from-grafico-3/25"], [class^="from-grafico-3/25 "]) {
+  --tw-gradient-from: #efe9fc;
+}
+
+html.claro :is([class*=" via-grafico-3/3 "], [class$=" via-grafico-3/3"], [class^="via-grafico-3/3 "], [class*=" via-grafico-3/4 "], [class$=" via-grafico-3/4"], [class^="via-grafico-3/4 "], [class*=" via-grafico-3/5 "], [class$=" via-grafico-3/5"], [class^="via-grafico-3/5 "], [class*=" via-grafico-3/6 "], [class$=" via-grafico-3/6"], [class^="via-grafico-3/6 "], [class*=" via-grafico-3/8 "], [class$=" via-grafico-3/8"], [class^="via-grafico-3/8 "], [class*=" via-grafico-3/10 "], [class$=" via-grafico-3/10"], [class^="via-grafico-3/10 "], [class*=" via-grafico-3/12 "], [class$=" via-grafico-3/12"], [class^="via-grafico-3/12 "], [class*=" via-grafico-3/15 "], [class$=" via-grafico-3/15"], [class^="via-grafico-3/15 "], [class*=" via-grafico-3/18 "], [class$=" via-grafico-3/18"], [class^="via-grafico-3/18 "], [class*=" via-grafico-3/20 "], [class$=" via-grafico-3/20"], [class^="via-grafico-3/20 "], [class*=" via-grafico-3/25 "], [class$=" via-grafico-3/25"], [class^="via-grafico-3/25 "]) {
+  --tw-gradient-via: #efe9fc;
+}
+
+html.claro :is([class*=" from-ouro/2 "], [class$=" from-ouro/2"], [class^="from-ouro/2 "], [class*=" from-ouro/7 "], [class$=" from-ouro/7"], [class^="from-ouro/7 "], [class*=" from-ouro/9 "], [class$=" from-ouro/9"], [class^="from-ouro/9 "], [class*=" from-ouro/11 "], [class$=" from-ouro/11"], [class^="from-ouro/11 "], [class*=" from-ouro/14 "], [class$=" from-ouro/14"], [class^="from-ouro/14 "], [class*=" from-ouro/16 "], [class$=" from-ouro/16"], [class^="from-ouro/16 "]) {
+  --tw-gradient-from: #f2e8cd;
+}
+
+html.claro :is([class*=" bg-ouro/2 "], [class$=" bg-ouro/2"], [class^="bg-ouro/2 "], [class*=" bg-ouro/7 "], [class$=" bg-ouro/7"], [class^="bg-ouro/7 "], [class*=" bg-ouro/9 "], [class$=" bg-ouro/9"], [class^="bg-ouro/9 "], [class*=" bg-ouro/11 "], [class$=" bg-ouro/11"], [class^="bg-ouro/11 "], [class*=" bg-ouro/14 "], [class$=" bg-ouro/14"], [class^="bg-ouro/14 "], [class*=" bg-ouro/16 "], [class$=" bg-ouro/16"], [class^="bg-ouro/16 "]) {
+  background-color: #f2e8cd;
+}
+
+html.claro :is([class*=" from-sucesso/2 "], [class$=" from-sucesso/2"], [class^="from-sucesso/2 "], [class*=" from-sucesso/7 "], [class$=" from-sucesso/7"], [class^="from-sucesso/7 "], [class*=" from-sucesso/9 "], [class$=" from-sucesso/9"], [class^="from-sucesso/9 "], [class*=" from-sucesso/11 "], [class$=" from-sucesso/11"], [class^="from-sucesso/11 "], [class*=" from-sucesso/14 "], [class$=" from-sucesso/14"], [class^="from-sucesso/14 "], [class*=" from-sucesso/16 "], [class$=" from-sucesso/16"], [class^="from-sucesso/16 "]) {
+  --tw-gradient-from: #e3f3eb;
+}
+
+html.claro :is([class*=" bg-sucesso/2 "], [class$=" bg-sucesso/2"], [class^="bg-sucesso/2 "], [class*=" bg-sucesso/7 "], [class$=" bg-sucesso/7"], [class^="bg-sucesso/7 "], [class*=" bg-sucesso/9 "], [class$=" bg-sucesso/9"], [class^="bg-sucesso/9 "], [class*=" bg-sucesso/11 "], [class$=" bg-sucesso/11"], [class^="bg-sucesso/11 "], [class*=" bg-sucesso/14 "], [class$=" bg-sucesso/14"], [class^="bg-sucesso/14 "], [class*=" bg-sucesso/16 "], [class$=" bg-sucesso/16"], [class^="bg-sucesso/16 "]) {
+  background-color: #e3f3eb;
+}
+
+html.claro :is([class*=" from-perigo/2 "], [class$=" from-perigo/2"], [class^="from-perigo/2 "], [class*=" from-perigo/7 "], [class$=" from-perigo/7"], [class^="from-perigo/7 "], [class*=" from-perigo/9 "], [class$=" from-perigo/9"], [class^="from-perigo/9 "], [class*=" from-perigo/11 "], [class$=" from-perigo/11"], [class^="from-perigo/11 "], [class*=" from-perigo/14 "], [class$=" from-perigo/14"], [class^="from-perigo/14 "], [class*=" from-perigo/16 "], [class$=" from-perigo/16"], [class^="from-perigo/16 "]) {
+  --tw-gradient-from: #fbeae9;
+}
+
+html.claro :is([class*=" bg-perigo/2 "], [class$=" bg-perigo/2"], [class^="bg-perigo/2 "], [class*=" bg-perigo/7 "], [class$=" bg-perigo/7"], [class^="bg-perigo/7 "], [class*=" bg-perigo/9 "], [class$=" bg-perigo/9"], [class^="bg-perigo/9 "], [class*=" bg-perigo/11 "], [class$=" bg-perigo/11"], [class^="bg-perigo/11 "], [class*=" bg-perigo/14 "], [class$=" bg-perigo/14"], [class^="bg-perigo/14 "], [class*=" bg-perigo/16 "], [class$=" bg-perigo/16"], [class^="bg-perigo/16 "]) {
+  background-color: #fbeae9;
+}
+
+html.claro :is([class*=" from-ciano/2 "], [class$=" from-ciano/2"], [class^="from-ciano/2 "], [class*=" from-ciano/7 "], [class$=" from-ciano/7"], [class^="from-ciano/7 "], [class*=" from-ciano/9 "], [class$=" from-ciano/9"], [class^="from-ciano/9 "], [class*=" from-ciano/11 "], [class$=" from-ciano/11"], [class^="from-ciano/11 "], [class*=" from-ciano/14 "], [class$=" from-ciano/14"], [class^="from-ciano/14 "], [class*=" from-ciano/16 "], [class$=" from-ciano/16"], [class^="from-ciano/16 "]) {
+  --tw-gradient-from: #e0f0f3;
+}
+
+html.claro :is([class*=" bg-ciano/2 "], [class$=" bg-ciano/2"], [class^="bg-ciano/2 "], [class*=" bg-ciano/7 "], [class$=" bg-ciano/7"], [class^="bg-ciano/7 "], [class*=" bg-ciano/9 "], [class$=" bg-ciano/9"], [class^="bg-ciano/9 "], [class*=" bg-ciano/11 "], [class$=" bg-ciano/11"], [class^="bg-ciano/11 "], [class*=" bg-ciano/14 "], [class$=" bg-ciano/14"], [class^="bg-ciano/14 "], [class*=" bg-ciano/16 "], [class$=" bg-ciano/16"], [class^="bg-ciano/16 "]) {
+  background-color: #e0f0f3;
+}
+
+html.claro :is([class*=" from-aviso/2 "], [class$=" from-aviso/2"], [class^="from-aviso/2 "], [class*=" from-aviso/7 "], [class$=" from-aviso/7"], [class^="from-aviso/7 "], [class*=" from-aviso/9 "], [class$=" from-aviso/9"], [class^="from-aviso/9 "], [class*=" from-aviso/11 "], [class$=" from-aviso/11"], [class^="from-aviso/11 "], [class*=" from-aviso/14 "], [class$=" from-aviso/14"], [class^="from-aviso/14 "], [class*=" from-aviso/16 "], [class$=" from-aviso/16"], [class^="from-aviso/16 "]) {
+  --tw-gradient-from: #fcede0;
+}
+
+html.claro :is([class*=" bg-aviso/2 "], [class$=" bg-aviso/2"], [class^="bg-aviso/2 "], [class*=" bg-aviso/7 "], [class$=" bg-aviso/7"], [class^="bg-aviso/7 "], [class*=" bg-aviso/9 "], [class$=" bg-aviso/9"], [class^="bg-aviso/9 "], [class*=" bg-aviso/11 "], [class$=" bg-aviso/11"], [class^="bg-aviso/11 "], [class*=" bg-aviso/14 "], [class$=" bg-aviso/14"], [class^="bg-aviso/14 "], [class*=" bg-aviso/16 "], [class$=" bg-aviso/16"], [class^="bg-aviso/16 "]) {
+  background-color: #fcede0;
+}
+
+html.claro :is([class*=" from-info/2 "], [class$=" from-info/2"], [class^="from-info/2 "], [class*=" from-info/7 "], [class$=" from-info/7"], [class^="from-info/7 "], [class*=" from-info/9 "], [class$=" from-info/9"], [class^="from-info/9 "], [class*=" from-info/11 "], [class$=" from-info/11"], [class^="from-info/11 "], [class*=" from-info/14 "], [class$=" from-info/14"], [class^="from-info/14 "], [class*=" from-info/16 "], [class$=" from-info/16"], [class^="from-info/16 "]) {
+  --tw-gradient-from: #e6edfc;
+}
+
+html.claro :is([class*=" bg-info/2 "], [class$=" bg-info/2"], [class^="bg-info/2 "], [class*=" bg-info/7 "], [class$=" bg-info/7"], [class^="bg-info/7 "], [class*=" bg-info/9 "], [class$=" bg-info/9"], [class^="bg-info/9 "], [class*=" bg-info/11 "], [class$=" bg-info/11"], [class^="bg-info/11 "], [class*=" bg-info/14 "], [class$=" bg-info/14"], [class^="bg-info/14 "], [class*=" bg-info/16 "], [class$=" bg-info/16"], [class^="bg-info/16 "]) {
+  background-color: #e6edfc;
+}
+
+html.claro :is([class*=" from-grafico-3/2 "], [class$=" from-grafico-3/2"], [class^="from-grafico-3/2 "], [class*=" from-grafico-3/7 "], [class$=" from-grafico-3/7"], [class^="from-grafico-3/7 "], [class*=" from-grafico-3/9 "], [class$=" from-grafico-3/9"], [class^="from-grafico-3/9 "], [class*=" from-grafico-3/11 "], [class$=" from-grafico-3/11"], [class^="from-grafico-3/11 "], [class*=" from-grafico-3/14 "], [class$=" from-grafico-3/14"], [class^="from-grafico-3/14 "], [class*=" from-grafico-3/16 "], [class$=" from-grafico-3/16"], [class^="from-grafico-3/16 "]) {
+  --tw-gradient-from: #efe9fc;
+}
+
+html.claro :is([class*=" bg-grafico-3/2 "], [class$=" bg-grafico-3/2"], [class^="bg-grafico-3/2 "], [class*=" bg-grafico-3/7 "], [class$=" bg-grafico-3/7"], [class^="bg-grafico-3/7 "], [class*=" bg-grafico-3/9 "], [class$=" bg-grafico-3/9"], [class^="bg-grafico-3/9 "], [class*=" bg-grafico-3/11 "], [class$=" bg-grafico-3/11"], [class^="bg-grafico-3/11 "], [class*=" bg-grafico-3/14 "], [class$=" bg-grafico-3/14"], [class^="bg-grafico-3/14 "], [class*=" bg-grafico-3/16 "], [class$=" bg-grafico-3/16"], [class^="bg-grafico-3/16 "]) {
+  background-color: #efe9fc;
+}
+
+/* Cartões com brilho que "some" para o transparente: some para o papel, não para o cinza */
+html.claro [class*="bg-linear-"][class*="to-transparent"][class*="rounded-"][class*="border"] {
+  background-color: var(--color-superficie);
+}
+
+/* 11. Botões secundários (contorno) com cara de botão: papel claro que acende no hover */
+html.claro :is(button, a):is([class*=" bg-white/"], [class^="bg-white/"])[class*="border"]:not(:disabled) {
+  background-color: #f8fbfa;
+}
+html.claro :is(button, a):is([class*=" bg-white/"], [class^="bg-white/"])[class*="border"]:not(:disabled):hover {
+  background-color: #ffffff;
+  border-color: var(--color-borda-forte);
+}
+
+/* 12. Botões desativados claramente "apagados" (sem parecer erro) */
+html.claro button:disabled {
+  filter: saturate(0.4);
+}
+
+/* 13. Texto mais nítido em fundo claro */
+html.claro body {
+  -webkit-font-smoothing: auto;
+  text-rendering: optimizeLegibility;
+}
+
+/* Brilho de fundo verde-água (só no claro; o escuro usa as luzes de sempre) */
+.tema-aura {
+  display: none;
+}
+html.claro .tema-aura {
+  display: block;
+  background:
+    radial-gradient(60rem 36rem at 100% -10%, rgb(94 199 186 / 0.22), transparent 60%),
+    radial-gradient(48rem 30rem at -5% 105%, rgb(125 211 252 / 0.16), transparent 60%),
+    radial-gradient(40rem 26rem at 55% 115%, rgb(212 175 55 / 0.08), transparent 60%);
+}
+
+/*
+ * Foto do consultório no topo do Dashboard: no escuro ela fica bem apagada
+ * (opacity-40), mas no fundo claro isso deixa ela lavada. Aqui ela aparece
+ * forte e nítida, ainda desbotando para a esquerda atrás do texto.
+ */
+html.claro img[class*="mask-l-from"] {
+  opacity: 0.9;
+  filter: saturate(1.15) contrast(1.06);
+}
+
+/* Texto selecionado no tom da clínica */
+html.claro ::selection {
+  background: #b5e6dc;
+  color: #10292b;
+}
+
+/* Barra de rolagem discreta no claro */
+html.claro {
+  scrollbar-color: #b9cac7 transparent;
+}
+
+/* Troca suave de cores quando a pessoa muda o tema */
+html.trocando-tema,
+html.trocando-tema *,
+html.trocando-tema *::before,
+html.trocando-tema *::after {
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    fill 0.35s ease,
+    stroke 0.35s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.trocando-tema,
+  html.trocando-tema * {
+    transition: none !important;
+  }
+}

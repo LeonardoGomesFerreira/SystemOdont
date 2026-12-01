@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SystemOdont</title>
+    <link rel="preload" href="../imagens/Logo.png" as="image" />
+    <link rel="preload" href="../imagens/SplashScreen.png" as="image" />
+    <link rel="stylesheet" href="splash.css" />
+  </head>
+  <body>
+    <!-- Formas reutilizadas pelos dentes da barra de progresso -->
+    <svg class="definicoes" aria-hidden="true">
+      <defs>
+        <linearGradient id="esmalte" x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="55%" stop-color="#eaf8ff" />
+          <stop offset="100%" stop-color="#b9e6fa" />
+        </linearGradient>
+        <symbol id="forma-dente" viewBox="0 0 64 64">
+          <path
+            d="M20 9C12 9 7.5 16 8.5 24.5C9.5 32.5 13 38 14 46C15 53 17 58 21 58C25 58 26.5 50 28 44.5C29 41 30 40 32 40C34 40 35 41 36 44.5C37.5 50 39 58 43 58C47 58 49 53 50 46C51 38 54.5 32.5 55.5 24.5C56.5 16 52 9 44 9C39 9 36 12.5 32 12.5C28 12.5 25 9 20 9Z"
+          />
+        </symbol>
+      </defs>
+    </svg>
+
+    <main class="cartao">
+      <!-- Foto inteira, revelada por um "scanner" de raio-X -->
+      <div class="foto"></div>
+      <div class="scanner"></div>
+
+      <!-- Luzes e rede de partículas por cima da foto -->
+      <div class="aurora aurora-1"></div>
+      <div class="aurora aurora-2"></div>
+      <canvas class="efeitos"></canvas>
+
+      <!-- Escurece a foto só durante a abertura, para a logo brilhar -->
+      <div class="escurecer"></div>
+
+      <!-- Painel de vidro que sobe com o carregamento -->
+      <div class="painel">
+        <div class="carregamento">
+          <!-- Linha 1: o sorriso (barra de progresso) + porcentagem -->
+          <div class="linha-sorriso">
+            <div class="barra">
+              <div class="sorriso"></div>
+              <div class="gengiva">
+                <div class="gengiva-preenchimento"></div>
+              </div>
+            </div>
+
+            <div class="percentual">
+              <span class="percentual-numero">0</span>
+              <span class="percentual-simbolo">%</span>
+            </div>
+          </div>
+
+          <!-- Linha 2: mensagem digitada + status -->
+          <div class="linha-rodape">
+            <p class="mensagem">
+              <svg class="mensagem-icone" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" />
+              </svg>
+              <span class="mensagem-texto"></span>
+            </p>
+            <span class="carregamento-rotulo">Carregando</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logo + nome: nascem no centro e depois "viajam" para o painel -->
+      <div class="marca">
+        <div class="palco-logo">
+          <div class="orbita orbita-1"></div>
+          <div class="orbita orbita-2"></div>
+          <div class="logo">
+            <img src="../imagens/Logo.png" alt="Logo do SystemOdont" />
+            <div class="reflexo"></div>
+          </div>
+        </div>
+
+        <div class="textos">
+          <h1 class="titulo" data-texto-a="System" data-texto-b="Odont"></h1>
+          <p class="subtitulo">Gestão odontológica inteligente</p>
+        </div>
+      </div>
+
+      <div class="clarao"></div>
+    </main>
+
+    <script src="mensagens.js"></script>
+    <script src="efeitos.js"></script>
+    <script src="splash.js"></script>
+  </body>
+</html>

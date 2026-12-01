@@ -1,0 +1,232 @@
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { CheckCheck, ClipboardCheck, FileText, History, ListChecks, Trash2, X } from "lucide-react";
+import { useNavigate } from "react-router";
+import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
+import { CONDICAO_POR_ID, ESTADOS, letraDaFace, nomeDoDente, type Estado } from "@/constants/odontograma";
+import type { Marcacao } from "@/services/odontogramas.service";
+import { isoParaDataBr } from "@/utils/brasil";
+import { cn } from "@/utils/classes";
+import { ORDEM_FACES, ordenarMarcacoes } from "../marcacoes";
+
+const SUAVE = [0.22, 1, 0.36, 1] as const;
+
+interface PlanoTratamentoProps {
+  marcacoes: Marcacao[];
+  aoSelecionarDente: (dente: number) => void;
+  aoDefinirEstado: (ids: Set<string>, estado: Estado) => void;
+  aoExcluir: (ids: Set<string>) => void;
+  /** Mostra o botão "Orçar" (abre um orçamento com os itens a fazer). */
+  pacienteId?: string;
+}
+
+/** Lista do que falta fazer e do que já foi feito, com ações em massa. */
+export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado, aoExcluir, pacienteId }: PlanoTratamentoProps) {
+  const navegar = useNavigate();
+  const [aba, setAba] = useState<Estado>("planejado");
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+
+  const lista = useMemo(
+    () => ordenarMarcacoes(marcacoes.filter((marcacao) => (CONDICAO_POR_ID.get(marcacao.condicao)?.semEstado ? aba === "realizado" : marcacao.estado === aba))),
+    [marcacoes, aba],
+  );
+  const aFazer = marcacoes.filter((marcacao) => marcacao.estado === "planejado" && !CONDICAO_POR_ID.get(marcacao.condicao)?.semEstado).length;
+  const feitos = marcacoes.length - aFazer;
+
+  const marcadosVisiveis = lista.filter((marcacao) => selecionados.has(marcacao.id));
+  const todos = lista.length > 0 && marcadosVisiveis.length === lista.length;
+  const alguns = marcadosVisiveis.length > 0 && !todos;
+
+  function trocarAba(nova: Estado) {
+    setAba(nova);
+    setSelecionados(new Set());
+  }
+
+  function alternar(id: string) {
+    setSelecionados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else novo.add(id);
+      return novo;
+    });
+  }
+
+  function executar(acao: (ids: Set<string>) => void) {
+    acao(new Set(marcadosVisiveis.map((marcacao) => marcacao.id)));
+    setSelecionados(new Set());
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-borda px-4 pt-4 pb-3">
+        <div className="flex items-center gap-2">
+          <p className="flex flex-1 items-center gap-2 text-sm font-semibold">
+            <ListChecks className="size-4.5 text-ouro" /> Plano de tratamento
+          </p>
+          {pacienteId && aFazer > 0 && (
+            <button
+              type="button"
+              onClick={() => navegar(`/orcamentos?novo=1&plano=1&paciente=${pacienteId}`)}
+              title="Criar orçamento com os itens a fazer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ouro/35 bg-ouro/10 px-2.5 text-[12px] font-semibold text-ouro transition hover:bg-ouro/16"
+            >
+              <FileText className="size-3.5" /> Orçar
+            </button>
+          )}
+        </div>
+        <p className="mt-0.5 text-[12px] text-texto-apagado">Clique num dente do mapa para ver os detalhes dele.</p>
+
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-borda bg-white/3 p-1" role="tablist">
+          {(
+            [
+              { valor: "planejado", rotulo: "A fazer", total: aFazer, icone: ClipboardCheck },
+              { valor: "realizado", rotulo: "Feitos", total: feitos, icone: History },
+            ] as const
+          ).map((opcao) => {
+            const ativa = aba === opcao.valor;
+            const Icone = opcao.icone;
+            return (
+              <button
+                key={opcao.valor}
+                type="button"
+                role="tab"
+                aria-selected={ativa}
+                onClick={() => trocarAba(opcao.valor)}
+                className={cn("relative flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[12.5px] font-semibold transition-colors", ativa ? "text-texto" : "text-texto-suave hover:text-texto")}
+              >
+                {ativa && <motion.span layoutId="aba-plano" transition={{ duration: 0.25, ease: SUAVE }} className="absolute inset-0 rounded-lg bg-white/8" />}
+                <Icone className="relative size-3.5" />
+                <span className="relative">{opcao.rotulo}</span>
+                <span className={cn("relative rounded-full px-1.5 text-[10.5px] font-bold tabular-nums", ESTADOS[opcao.valor].fundo, ESTADOS[opcao.valor].texto)}>{opcao.total}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {lista.length === 0 ? (
+        <div className="grid flex-1 place-items-center px-6 py-10 text-center">
+          <div>
+            <span className={cn("mx-auto grid size-12 place-items-center rounded-2xl", ESTADOS[aba].fundo, ESTADOS[aba].texto)}>
+              {aba === "planejado" ? <ClipboardCheck className="size-5" /> : <History className="size-5" />}
+            </span>
+            <p className="mt-3 text-sm font-semibold">{aba === "planejado" ? "Nada a fazer" : "Nada feito ainda"}</p>
+            <p className="mt-1 text-[12px] text-texto-suave">
+              {aba === "planejado" ? "Escolha uma condição na barra e clique nos dentes. Vermelho = a fazer." : "O que já existe na boca ou foi tratado aparece aqui, em azul."}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-2.5 border-b border-borda bg-white/2 px-4 py-2">
+            <CaixaSelecao
+              rotulo={todos ? "Desmarcar todos" : "Selecionar todos"}
+              rotuloOculto
+              checked={todos}
+              ref={(elemento) => {
+                if (elemento) elemento.indeterminate = alguns;
+              }}
+              onChange={() => setSelecionados(todos ? new Set() : new Set(lista.map((marcacao) => marcacao.id)))}
+            />
+            <span className="text-[11px] font-bold tracking-[0.14em] text-texto-apagado uppercase">
+              {lista.length} {lista.length === 1 ? "item" : "itens"}
+            </span>
+          </div>
+          <ul className="sem-barra flex-1 divide-y divide-borda overflow-y-auto">
+            <AnimatePresence initial={false}>
+              {lista.map((marcacao) => {
+                const condicao = CONDICAO_POR_ID.get(marcacao.condicao)!;
+                const Icone = condicao.icone;
+                const marcado = selecionados.has(marcacao.id);
+                const faces = ORDEM_FACES.filter((face) => marcacao.faces.includes(face)).map((face) => letraDaFace(face, marcacao.dente));
+                return (
+                  <motion.li
+                    key={marcacao.id}
+                    layout="position"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: -20, transition: { duration: 0.15 } }}
+                    className={cn("group flex items-center gap-2.5 px-4 py-2.5 transition-colors", marcado ? "bg-ouro/6" : "hover:bg-white/3")}
+                  >
+                    <CaixaSelecao rotulo={`Selecionar ${condicao.nome} do dente ${marcacao.dente}`} rotuloOculto checked={marcado} onChange={() => alternar(marcacao.id)} />
+                    <button type="button" onClick={() => aoSelecionarDente(marcacao.dente)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left" title={nomeDoDente(marcacao.dente)}>
+                      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border text-[12px] font-bold tabular-nums", ESTADOS[marcacao.estado].borda, ESTADOS[marcacao.estado].fundo, ESTADOS[marcacao.estado].texto)}>
+                        {marcacao.dente}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1.5 truncate text-[13px] font-semibold">
+                          <Icone className="size-3.5 shrink-0 text-texto-suave" />
+                          {condicao.nome}
+                          {faces.length > 0 && <span className="font-mono text-[11.5px] font-normal text-texto-suave">{faces.join(" ")}</span>}
+                        </span>
+                        <span className="block truncate text-[11.5px] text-texto-apagado">
+                          {marcacao.observacao || (marcacao.estado === "realizado" && marcacao.realizadaEm ? `Feito em ${isoParaDataBr(marcacao.realizadaEm)}` : nomeDoDente(marcacao.dente))}
+                        </span>
+                      </span>
+                    </button>
+                    {!condicao.semEstado && (
+                      <button
+                        type="button"
+                        onClick={() => aoDefinirEstado(new Set([marcacao.id]), marcacao.estado === "planejado" ? "realizado" : "planejado")}
+                        title={marcacao.estado === "planejado" ? "Marcar como feito" : "Voltar para a fazer"}
+                        aria-label={marcacao.estado === "planejado" ? "Marcar como feito" : "Voltar para a fazer"}
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-lg opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100",
+                          marcacao.estado === "planejado" ? "text-info hover:bg-info/12" : "text-perigo hover:bg-perigo/12",
+                        )}
+                      >
+                        <CheckCheck className="size-4" />
+                      </button>
+                    )}
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        </>
+      )}
+
+      {/* Ações em massa */}
+      <AnimatePresence>
+        {marcadosVisiveis.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.22, ease: SUAVE }}
+            className="flex items-center gap-1.5 border-t border-borda-forte bg-elevado px-3 py-2.5"
+          >
+            <span className="mr-auto pl-1 text-[13px] font-semibold">
+              <span className="text-ouro tabular-nums">{marcadosVisiveis.length}</span> {marcadosVisiveis.length === 1 ? "item" : "itens"}
+            </span>
+            <button
+              type="button"
+              onClick={() => executar((ids) => aoDefinirEstado(ids, aba === "planejado" ? "realizado" : "planejado"))}
+              className={cn(
+                "inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold transition",
+                aba === "planejado" ? "bg-info/12 text-info hover:bg-info/20" : "text-texto-suave hover:bg-white/8 hover:text-texto",
+              )}
+            >
+              <CheckCheck className="size-4" /> {aba === "planejado" ? "Feito" : "A fazer"}
+            </button>
+            <button
+              type="button"
+              onClick={() => executar(aoExcluir)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-perigo/12 px-3 text-[12.5px] font-semibold text-perigo transition hover:bg-perigo/20"
+            >
+              <Trash2 className="size-4" /> Excluir
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelecionados(new Set())}
+              aria-label="Limpar seleção"
+              className="grid size-9 place-items-center rounded-xl text-texto-apagado transition hover:bg-white/8 hover:text-texto"
+            >
+              <X className="size-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

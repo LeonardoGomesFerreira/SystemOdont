@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Ícones (aba do navegador, atalho no celular) -->
+    <link rel="icon" type="image/png" href="/imagens/favicon.png" />
+    <link rel="apple-touch-icon" href="/imagens/favicon.png" />
+    <meta name="theme-color" content="#050a14" />
+
+    <!-- SEO -->
+    <meta name="description" content="Sistema de Gestão Odontológica — Clínica moderna, ágil e segura." />
+    <meta name="author" content="SystemOdont" />
+    <meta name="robots" content="noindex, nofollow" />
+
+    <!-- Open Graph (compartilhamento em redes sociais) -->
+    <meta property="og:title" content="SystemOdont Web" />
+    <meta property="og:description" content="Sistema de Gestão Odontológica" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/imagens/Logo.png" />
+
+    <!-- Performance: já abre a conexão com o Firebase (login e banco) -->
+    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+
+    <title>SystemOdont | Gestão Odontológica</title>
+  </head>
+
+  <!-- Fundo escuro já no HTML: evita o "flash" branco enquanto o React carrega -->
+  <body class="bg-fundo">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

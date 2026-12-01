@@ -1,0 +1,8 @@
+{
+  // O verificador de CSS padrão do VS Code não conhece os comandos do Tailwind v4
+  // (@theme, @apply...). Isto só desliga esse aviso falso.
+  "css.lint.unknownAtRules": "ignore",
+
+  // Sugestões de classes do Tailwind também dentro de cn(...)
+  "tailwindCSS.experimental.classRegex": [["cn\\(([^)]*)\\)", "[\"'`]([^\"'`]*)[\"'`]"]]
+}

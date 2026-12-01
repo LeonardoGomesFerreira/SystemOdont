@@ -1,0 +1,131 @@
+/* =========================================================
+   SystemOdont — estilo global e tema
+   As cores vêm da logo (dourado + ciano) e da foto (azul-marinho).
+   Cada cor do @theme vira classe do Tailwind automaticamente:
+     --color-ouro   →  bg-ouro, text-ouro, border-ouro...
+   ========================================================= */
+
+@import "tailwindcss";
+
+@theme {
+  /* Fonte */
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+
+  /* Fundos (do mais escuro ao mais claro) */
+  --color-fundo: #050a14;
+  --color-superficie: #0a1424;
+  --color-elevado: #0f1d33;
+
+  /* Marca */
+  --color-ouro: #f5c451;
+  --color-ouro-claro: #ffe7a3;
+  --color-ouro-escuro: #c98a1b;
+  --color-ciano: #22d3ee;
+  --color-ciano-suave: #38bdf8;
+  --color-azul: #3b82f6;
+
+  /* Textos */
+  --color-texto: #eef6fb;
+  --color-texto-suave: #a9bccb;
+  --color-texto-apagado: #6b8297;
+
+  /* Bordas */
+  --color-borda: rgb(255 255 255 / 0.08);
+  --color-borda-forte: rgb(255 255 255 / 0.16);
+
+  /* Estados */
+  --color-sucesso: #34d399;
+  --color-perigo: #f87171;
+  --color-aviso: #fbbf24;
+  --color-info: #38bdf8;
+
+  /* Gráficos do painel (cores fixas por série) */
+  --color-grafico-1: #22d3ee;
+  --color-grafico-2: #f5c451;
+  --color-grafico-3: #a78bfa;
+
+  /* Faixa etária: do mais claro ao mais forte */
+  --color-faixa-1: #a5f3fc;
+  --color-faixa-2: #67e8f9;
+  --color-faixa-3: #22d3ee;
+  --color-faixa-4: #0891b2;
+
+  /* Animações reutilizáveis */
+  --animate-brilho-borda: brilho-borda 6s linear infinite;
+  --animate-flutuar: flutuar 7s ease-in-out infinite;
+
+  @keyframes brilho-borda {
+    to {
+      --angulo: 360deg;
+    }
+  }
+
+  @keyframes flutuar {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+}
+
+/* Rolagem invisível: rola se precisar, mas sem mostrar a barra */
+@utility sem-barra {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Ângulo animável (usado na borda giratória do cartão de login) */
+@property --angulo {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-fundo font-sans text-texto antialiased;
+  }
+
+  /* Seleção de texto nas cores da marca */
+  ::selection {
+    background: rgb(34 211 238 / 0.3);
+    color: #ffffff;
+  }
+
+  /* Barra de rolagem fina e discreta */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12) padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(255 255 255 / 0.22) padding-box;
+  }
+
+  /* Autopreenchimento do navegador sem o fundo amarelo/branco */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-texto);
+    caret-color: var(--color-texto);
+    transition: background-color 9999s ease-out 0s;
+  }
+}
