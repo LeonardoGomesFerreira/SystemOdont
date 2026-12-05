@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sem conexão · SystemOdont</title>
+    <style>
+      :root {
+        --fundo: #0b111a; --superficie: #111a26; --borda: #22324a; --texto: #eef2f7; --suave: #a5b3c6; --apagado: #6f7f95;
+        --ouro: #d4af37; --ouro-escuro: #a8841f; --aviso: #f0a24a; --ciano: #38bdd8; --sucesso: #34d399; --perigo: #f87171;
+      }
+      html.claro {
+        --fundo: #e1e9e8; --superficie: #f4f8f7; --borda: #d2dedc; --texto: #10292b; --suave: #3f5b59; --apagado: #56706d;
+        --ouro: #c6972c; --ouro-escuro: #b2851f; --aviso: #c26a12; --ciano: #0b7590; --sucesso: #15803d; --perigo: #c0392b;
+      }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        min-height: 100dvh; display: grid; place-items: center; padding: 24px; overflow-x: hidden;
+        background: var(--fundo); color: var(--texto); font-family: "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif;
+      }
+      .brilho { position: fixed; width: 560px; height: 560px; border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        background: color-mix(in srgb, var(--aviso) 10%, transparent); filter: blur(80px); pointer-events: none; }
+      .cartao { position: relative; width: 100%; max-width: 480px; text-align: center; padding: 34px 28px; background: var(--superficie);
+        border: 1px solid var(--borda); border-radius: 28px; box-shadow: 0 30px 70px -20px rgb(0 0 0 / .45); animation: subir .6s cubic-bezier(.2,.9,.3,1.2) both; }
+      .selo { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+        color: var(--aviso); background: color-mix(in srgb, var(--aviso) 12%, transparent); border: 1px solid color-mix(in srgb, var(--aviso) 32%, transparent); }
+      .ponto { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--aviso); }
+      .ponto::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--aviso); animation: ping 1.4s cubic-bezier(0,0,.2,1) infinite; }
+      .marca { margin-top: 16px; font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--ouro); }
+      h1 { margin-top: 4px; font-size: 25px; font-weight: 800; letter-spacing: -.02em; }
+      p { margin: 8px auto 0; max-width: 360px; font-size: 14px; line-height: 1.6; color: var(--suave); }
+      /* diagnóstico */
+      .diag { display: flex; align-items: center; max-width: 340px; margin: 26px auto 0; }
+      .no { width: 78px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; color: var(--suave); }
+      .caixa { position: relative; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 16px; border: 1px solid; }
+      .ok { color: var(--sucesso); background: color-mix(in srgb, var(--sucesso) 10%, transparent); border-color: color-mix(in srgb, var(--sucesso) 35%, transparent); }
+      .ver { color: var(--aviso); background: color-mix(in srgb, var(--aviso) 10%, transparent); border-color: color-mix(in srgb, var(--aviso) 35%, transparent); }
+      .falha { color: var(--perigo); background: color-mix(in srgb, var(--perigo) 10%, transparent); border-color: color-mix(in srgb, var(--perigo) 35%, transparent); }
+      .marcador { position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+        border: 2px solid var(--superficie); color: #fff; font-size: 11px; font-weight: 800; }
+      .ok .marcador { background: var(--sucesso); } .ver .marcador { background: var(--aviso); } .falha .marcador { background: var(--perigo); }
+      .ver .marcador::before { content: ""; width: 9px; height: 9px; border: 2px solid #fff; border-right-color: transparent; border-radius: 50%; animation: girar .8s linear infinite; }
+      .linha { position: relative; flex: 1; height: 2px; margin-top: -28px; border-radius: 2px; overflow: hidden; }
+      .linha.boa { background: color-mix(in srgb, var(--sucesso) 25%, transparent); }
+      .linha.boa::after { content: ""; position: absolute; top: 0; bottom: 0; width: 34%; background: linear-gradient(90deg, transparent, var(--sucesso), transparent); animation: fluir 1.4s linear infinite; }
+      .linha.cortada { background: linear-gradient(90deg, color-mix(in srgb, var(--perigo) 40%, transparent) 38%, transparent 38% 62%, color-mix(in srgb, var(--perigo) 20%, transparent) 62%); overflow: visible; }
+      .linha.cortada::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 12px; background: var(--perigo); border-radius: 2px;
+        transform: translate(-50%, -50%) rotate(25deg); animation: piscar 1.2s infinite; }
+      /* nova tentativa */
+      .tentativa { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 360px; margin: 24px auto 0; padding: 8px 8px 8px 12px;
+        border: 1px solid var(--borda); border-radius: 16px; background: color-mix(in srgb, var(--texto) 3%, transparent); text-align: left; }
+      .anel { position: relative; width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .anel svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+      .anel circle { fill: none; stroke-width: 3; }
+      .anel .trilho { stroke: color-mix(in srgb, var(--texto) 10%, transparent); }
+      .anel .progresso { stroke: var(--ouro); stroke-linecap: round; stroke-dasharray: 97.4; transition: stroke-dashoffset 1s linear; }
+      .tentativa b { display: block; font-size: 13px; white-space: nowrap; } .tentativa small { display: block; font-size: 11.5px; color: var(--apagado); white-space: nowrap; }
+      button { height: 40px; padding: 0 16px; border: 0; border-radius: 12px; cursor: pointer; flex-shrink: 0; font-family: inherit; font-size: 13.5px; font-weight: 700;
+        color: #1a1405; background: linear-gradient(90deg, var(--ouro), var(--ouro-escuro)); box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--ouro) 60%, transparent); transition: filter .2s, transform .1s; }
+      button:hover { filter: brightness(1.1); } button:active { transform: scale(.98); } button:disabled { opacity: .7; cursor: default; }
+      @keyframes ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
+      @keyframes girar { to { transform: rotate(360deg); } }
+      @keyframes fluir { from { left: -35%; } to { left: 100%; } }
+      @keyframes piscar { 50% { opacity: .3; } }
+      @keyframes subir { from { opacity: 0; transform: translateY(20px) scale(.97); } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+    </style>
+    <script>
+      // Mesmo tema do sistema (Configurações → Aparência)
+      try {
+        var tema = localStorage.getItem("systemodont-tema");
+        var claro = tema === "claro" || (tema !== "escuro" && matchMedia("(prefers-color-scheme: light)").matches);
+        if (claro) document.documentElement.classList.add("claro");
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div class="brilho"></div>
+    <main class="cartao" role="alert">
+      <span class="selo"><span class="ponto"></span><span id="tempo">Offline</span></span>
+      <div class="marca">SystemOdont</div>
+      <h1>Sem conexão com a internet</h1>
+      <p>A versão web precisa de internet. Assim que a conexão voltar, o sistema abre sozinho.</p>
+
+      <div class="diag" aria-label="Diagnóstico da conexão">
+        <div class="no"><div class="caixa ok">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <span class="marcador">✓</span></div>Computador</div>
+        <div class="linha boa"></div>
+        <div class="no"><div class="caixa ver">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6.01 18H6M10.01 18H10M15 10v4M17.84 7.17a4 4 0 0 0-5.66 0M20.66 4.34a8 8 0 0 0-11.31 0"/></svg>
+          <span class="marcador"></span></div>Rede</div>
+        <div class="linha cortada"></div>
+        <div class="no"><div class="caixa falha">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></svg>
+          <span class="marcador">✕</span></div>Internet</div>
+      </div>
+
+      <div class="tentativa">
+        <div style="display:flex;align-items:center;gap:12px" aria-live="polite">
+          <span class="anel"><svg viewBox="0 0 36 36"><circle class="trilho" cx="18" cy="18" r="15.5"/><circle id="progresso" class="progresso" cx="18" cy="18" r="15.5"/></svg><span id="numero">10</span></span>
+          <span><b id="status">Nova tentativa em 10 s</b><small id="contador">Automático, pode esperar</small></span>
+        </div>
+        <button id="tentar" type="button">Tentar agora</button>
+      </div>
+    </main>
+    <script>
+      (function () {
+        var INTERVALO = 10, CIRCUNFERENCIA = 97.4;
+        var inicio = Date.now(), restante = INTERVALO, tentativas = 0, testando = false;
+        var el = function (id) { return document.getElementById(id); };
+
+        function tempo(s) {
+          if (s < 5) return "Offline";
+          if (s < 60) return "Offline há " + s + " s";
+          var m = Math.floor(s / 60);
+          return "Offline há " + (m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min");
+        }
+        function desenhar() {
+          el("numero").textContent = testando ? "…" : restante;
+          el("status").textContent = testando ? "Verificando a conexão..." : "Nova tentativa em " + restante + " s";
+          el("progresso").style.strokeDashoffset = String(CIRCUNFERENCIA * (1 - restante / INTERVALO));
+          el("tempo").textContent = tempo(Math.floor((Date.now() - inicio) / 1000));
+          el("tentar").disabled = testando;
+        }
+        function tentar() {
+          testando = true; desenhar();
+          fetch("/?verificar=" + Date.now(), { cache: "no-store" })
+            .then(function (r) { if (r.ok) location.reload(); else throw new Error(); })
+            .catch(function () {
+              testando = false; tentativas += 1; restante = INTERVALO;
+              el("contador").textContent = tentativas + (tentativas === 1 ? " tentativa" : " tentativas") + " até agora";
+              desenhar();
+            });
+        }
+        el("tentar").addEventListener("click", tentar);
+        addEventListener("online", function () { location.reload(); });
+        setInterval(function () {
+          if (!testando) { restante -= 1; if (restante <= 0) { restante = 0; tentar(); } }
+          desenhar();
+        }, 1000);
+        desenhar();
+      })();
+    </script>
+  </body>
+</html>

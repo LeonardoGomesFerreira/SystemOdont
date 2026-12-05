@@ -13,6 +13,8 @@ import { PainelPage } from "@/pages/painel/PainelPage";
 import { IrParaOdontograma } from "@/pages/prontuario/components/IrParaOdontograma";
 import { ProntuarioPage } from "@/pages/prontuario/ProntuarioPage";
 import { ServicosPage } from "@/pages/servicos/ServicosPage";
+import NaoEncontradaPage from "@/pages/erros/NaoEncontradaPage";
+import ErroRotaPage from "@/pages/erros/ErroRotaPage";
 
 /**
  * Todas as telas do sistema (depois do login).
@@ -23,6 +25,7 @@ import { ServicosPage } from "@/pages/servicos/ServicosPage";
 const roteador = createBrowserRouter([
   {
     path: "/",
+    errorElement: <ErroRotaPage />,
     element: <LayoutSistema />,
     children: [
       { index: true, element: <PainelPage /> },
@@ -42,8 +45,8 @@ const roteador = createBrowserRouter([
       // "Meu perfil" (menu da conta) abre direto a aba do perfil
       { path: "perfil", element: <Navigate to="/configuracoes?aba=perfil" replace /> },
 
-      // Endereço que não existe: volta para o painel
-      { path: "*", element: <Navigate to="/" replace /> },
+      // Endereço que não existe: página 404
+      { path: "*", element: <NaoEncontradaPage /> },
     ],
   },
 ]);
