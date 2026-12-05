@@ -34,13 +34,128 @@ import { useMenuCompacto } from "@/hooks/useMenuCompacto";
 import { sair } from "@/services/auth.service";
 import { usePerfil } from "@/stores/perfil.store";
 import { cn } from "@/utils/classes";
+import { ehWeb } from "@/utils/plataforma";
 import { obterIniciais } from "@/utils/texto";
 import { IndicadorSincronizacao } from "./IndicadorSincronizacao";
 
 const SUAVE = [0.22, 1, 0.36, 1] as const;
 const LARGURA_ABERTA = 272;
-const LARGURA_FECHADA = 84;
-const LARGURA_FECHADA_COMPACTA = 82;
+
+/* ------------------------------------------------------------------ */
+/* Densidade do menu                                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Três tamanhos, pela altura da janela:
+ * - normal: tela alta, com folga
+ * - compacto: janela baixa (useMenuCompacto)
+ * - apertado: SÓ NA WEB, abaixo de 700px — o navegador (abas + endereço +
+ *   barra de tarefas) chega aqui num notebook comum. Mesma cara, menos folga:
+ *   a lista fechada cabe inteira e a rolagem só aparece quando Pacientes abre.
+ */
+type Densidade = "normal" | "compacto" | "apertado";
+
+interface MedidasDensidade {
+  /** Faixa da marca e barra de cima (as duas linhas se encontram) */
+  faixa: string;
+  /** Botão de recolher: metade dele acima da linha da faixa */
+  botaoRecolher: string;
+  logoAberto: string;
+  logoFechado: string;
+  tituloMarca: string;
+  rotuloMenu: string;
+  nav: string;
+  lista: string;
+  item: string;
+  icone: string;
+  iconeFechado: string;
+  svg: string;
+  rodape: string;
+  cartao: string;
+  avatar: string;
+  conteudo: string;
+  larguraFechada: number;
+}
+
+const DENSIDADES: Record<Densidade, MedidasDensidade> = {
+  normal: {
+    faixa: "h-20",
+    botaoRecolher: "top-16",
+    logoAberto: "size-15",
+    logoFechado: "size-17",
+    tituloMarca: "text-base",
+    rotuloMenu: "pt-5",
+    nav: "py-5",
+    lista: "space-y-1",
+    item: "py-2",
+    icone: "size-9",
+    iconeFechado: "size-10",
+    svg: "size-4.5",
+    rodape: "space-y-1 pt-3 pb-3.5",
+    cartao: "py-2.5",
+    avatar: "size-9",
+    conteudo: "p-4 sm:p-6",
+    larguraFechada: 84,
+  },
+  compacto: {
+    faixa: "h-16",
+    botaoRecolher: "top-12",
+    logoAberto: "size-12",
+    logoFechado: "size-14",
+    tituloMarca: "text-[15px]",
+    rotuloMenu: "pt-3",
+    nav: "py-3",
+    lista: "space-y-0.5",
+    item: "py-1.5",
+    icone: "size-8",
+    iconeFechado: "size-10",
+    svg: "size-4",
+    rodape: "space-y-0.5 pt-2.5 pb-3",
+    cartao: "py-2",
+    avatar: "size-8",
+    conteudo: "p-4 sm:p-5",
+    larguraFechada: 82,
+  },
+  apertado: {
+    faixa: "h-14",
+    botaoRecolher: "top-10",
+    logoAberto: "size-10",
+    logoFechado: "size-12",
+    tituloMarca: "text-[15px]",
+    rotuloMenu: "pt-2.5",
+    nav: "py-2",
+    lista: "space-y-0",
+    item: "py-1",
+    icone: "size-8",
+    iconeFechado: "size-9",
+    svg: "size-4",
+    rodape: "space-y-0.5 pt-2 pb-2.5",
+    cartao: "py-1.5",
+    avatar: "size-7",
+    conteudo: "p-4",
+    larguraFechada: 78,
+  },
+};
+
+// Abaixo desta altura o menu passa para o tamanho "apertado"
+const CONSULTA_APERTADO = window.matchMedia("(max-height: 700px)");
+
+function assinarAltura(aoMudar: () => void) {
+  CONSULTA_APERTADO.addEventListener("change", aoMudar);
+  return () => CONSULTA_APERTADO.removeEventListener("change", aoMudar);
+}
+
+/**
+ * Normal, compacto ou apertado, conforme a altura da janela.
+ * O "apertado" é só da versão web (navegador com abas e barra de endereço);
+ * no app desktop o menu continua como sempre foi.
+ */
+function useDensidade(): Densidade {
+  const compacto = useMenuCompacto();
+  const apertado = useSyncExternalStore(assinarAltura, () => CONSULTA_APERTADO.matches);
+  if (apertado && ehWeb()) return "apertado";
+  return compacto ? "compacto" : "normal";
+}
 
 /* ------------------------------------------------------------------ */
 /* Menu                                                                */
@@ -174,14 +289,15 @@ function DicaLateral({ titulo, detalhe, ativa, children }: PropriedadesDica) {
 interface PropriedadesItem {
   item: ItemMenu;
   recolhido: boolean;
-  /** Versão mais baixinha, para caber sem rolagem em janela baixa */
-  compacto: boolean;
+  /** Tamanho do menu (muda com a altura da janela) */
+  densidade: Densidade;
   /** Itens de dentro de um grupo ficam menores e recuados */
   filho?: boolean;
 }
 
-function ItemLateral({ item, recolhido, compacto, filho = false }: PropriedadesItem) {
+function ItemLateral({ item, recolhido, densidade, filho = false }: PropriedadesItem) {
   const { rota, rotulo, icone: Icone, detalhe } = item;
+  const medidas = DENSIDADES[densidade];
   // Bolinha de mensagens não lidas no "Chat"
   const naoLidas = useConversas((estado) => (rota === "/chat" ? estado.naoLidas : 0));
 
@@ -193,7 +309,7 @@ function ItemLateral({ item, recolhido, compacto, filho = false }: PropriedadesI
             className={cn(
               "group relative flex items-center gap-3 rounded-2xl font-medium transition",
               recolhido ? "justify-center px-0" : "px-3",
-              compacto ? "py-1.5" : "py-2",
+              medidas.item,
               filho ? "text-[13px]" : "text-sm",
               isActive
                 ? "bg-linear-to-r from-ouro/14 to-ouro/4 text-ouro-claro"
@@ -210,13 +326,13 @@ function ItemLateral({ item, recolhido, compacto, filho = false }: PropriedadesI
             <span
               className={cn(
                 "grid shrink-0 place-items-center rounded-xl border transition",
-                recolhido ? "size-10" : filho ? "size-7" : compacto ? "size-8" : "size-9",
+                recolhido ? medidas.iconeFechado : filho ? "size-7" : medidas.icone,
                 isActive
                   ? "border-ouro/30 bg-ouro/12 text-ouro shadow-[0_0_18px_-4px_rgb(245_196_81/0.5)]"
                   : "border-borda bg-white/3 text-texto-suave group-hover:border-borda-forte group-hover:text-texto",
               )}
             >
-              <Icone className={filho ? "size-3.5" : compacto && !recolhido ? "size-4" : "size-4.5"} />
+              <Icone className={filho ? "size-3.5" : recolhido ? "size-4.5" : medidas.svg} />
             </span>
             {!recolhido && <span className="flex-1 truncate">{rotulo}</span>}
             <AnimatePresence>
@@ -342,7 +458,7 @@ function PacientesPorClique({ aberto, aoMudar, children }: PropriedadesPainelCli
 
 interface PropriedadesBotaoGrupo extends ComponentProps<"button"> {
   recolhido: boolean;
-  compacto: boolean;
+  densidade: Densidade;
   temAtivo: boolean;
   aberto: boolean;
 }
@@ -351,7 +467,8 @@ interface PropriedadesBotaoGrupo extends ComponentProps<"button"> {
  * O botão do grupo. Ele repassa o que vier de fora (`...propriedades`) para o
  * <button>: é assim que o menu flutuante consegue abrir no passar do mouse.
  */
-function BotaoGrupo({ recolhido, compacto, temAtivo, aberto, ...propriedades }: PropriedadesBotaoGrupo) {
+function BotaoGrupo({ recolhido, densidade, temAtivo, aberto, ...propriedades }: PropriedadesBotaoGrupo) {
+  const medidas = DENSIDADES[densidade];
   return (
     <button
       {...propriedades}
@@ -361,20 +478,20 @@ function BotaoGrupo({ recolhido, compacto, temAtivo, aberto, ...propriedades }: 
       className={cn(
         "group relative flex w-full items-center gap-3 rounded-2xl text-sm font-medium transition",
         recolhido ? "justify-center px-0" : "px-3",
-        compacto ? "py-1.5" : "py-2",
+        medidas.item,
         temAtivo ? "bg-linear-to-r from-ouro/14 to-ouro/4 text-ouro-claro" : "text-texto-suave hover:bg-white/4 hover:text-texto",
       )}
     >
       <span
         className={cn(
           "grid shrink-0 place-items-center rounded-xl border transition",
-          recolhido ? "size-10" : compacto ? "size-8" : "size-9",
+          recolhido ? medidas.iconeFechado : medidas.icone,
           temAtivo
             ? "border-ouro/30 bg-ouro/12 text-ouro"
             : "border-borda bg-white/3 text-texto-suave group-hover:border-borda-forte group-hover:text-texto",
         )}
       >
-        <Users className={compacto && !recolhido ? "size-4" : "size-4.5"} />
+        <Users className={recolhido ? "size-4.5" : medidas.svg} />
       </span>
       {!recolhido && (
         <>
@@ -394,7 +511,7 @@ function BotaoGrupo({ recolhido, compacto, temAtivo, aberto, ...propriedades }: 
 
 interface PropriedadesGrupo {
   recolhido: boolean;
-  compacto: boolean;
+  densidade: Densidade;
   /** Abre num painel ao lado em vez de empurrar a lista para baixo */
   flutuante: boolean;
   temAtivo: boolean;
@@ -403,12 +520,12 @@ interface PropriedadesGrupo {
   aoDefinirAberto: (valor: boolean) => void;
 }
 
-function GrupoPacientes({ recolhido, compacto, flutuante, temAtivo, aberto, aoAlternar, aoDefinirAberto }: PropriedadesGrupo) {
+function GrupoPacientes({ recolhido, densidade, flutuante, temAtivo, aberto, aoAlternar, aoDefinirAberto }: PropriedadesGrupo) {
   // No painel flutuante quem manda no abrir/fechar é o próprio painel
   const botao = (
     <BotaoGrupo
       recolhido={recolhido}
-      compacto={compacto}
+      densidade={densidade}
       temAtivo={temAtivo}
       aberto={aberto}
       onClick={recolhido || flutuante ? undefined : aoAlternar}
@@ -439,7 +556,7 @@ function GrupoPacientes({ recolhido, compacto, flutuante, temAtivo, aberto, aoAl
           >
             <div className="mt-1 ml-5 flex flex-col gap-0.5 border-l border-borda pl-3">
               {MENU_PACIENTES.map((item) => (
-                <ItemLateral key={item.rota} item={item} recolhido={false} compacto={compacto} filho />
+                <ItemLateral key={item.rota} item={item} recolhido={false} densidade={densidade} filho />
               ))}
             </div>
           </motion.div>
@@ -549,7 +666,7 @@ function useBarraDoMenu() {
 
 interface PropriedadesBarra {
   recolhido: boolean;
-  compacto: boolean;
+  densidade: Densidade;
   flutuante: boolean;
   grupoAberto: boolean;
   pacientesAtivo: boolean;
@@ -564,7 +681,7 @@ interface PropriedadesBarra {
 
 function BarraLateral({
   recolhido,
-  compacto,
+  densidade,
   flutuante,
   grupoAberto,
   pacientesAtivo,
@@ -577,6 +694,7 @@ function BarraLateral({
   aoPedirSaida,
 }: PropriedadesBarra) {
   const { caixa, conteudo, precisa } = useBarraDoMenu();
+  const medidas = DENSIDADES[densidade];
 
   return (
     <Tooltip.Provider delayDuration={80} skipDelayDuration={200}>
@@ -586,7 +704,7 @@ function BarraLateral({
         <div
           className={cn(
             "flex shrink-0 items-center gap-3 border-b border-borda px-4",
-            compacto ? "h-16" : "h-20",
+            medidas.faixa,
             recolhido && "justify-center px-0",
           )}
         >
@@ -595,14 +713,14 @@ function BarraLateral({
             alt=""
             className={cn(
               "shrink-0 object-contain drop-shadow-[0_0_14px_rgb(245_196_81/0.45)]",
-              // Faixa de 80px (64px em janela baixa): a logo fica grande com folga em cima e embaixo.
+              // A logo acompanha a altura da faixa, com folga em cima e embaixo.
               // Com o menu fechado ela cresce mais um pouco, porque é só ela ali.
-              recolhido ? (compacto ? "size-14" : "size-17") : compacto ? "size-12" : "size-15",
+              recolhido ? medidas.logoFechado : medidas.logoAberto,
             )}
           />
           {!recolhido && (
             <div className="min-w-0">
-              <p className={cn("truncate font-bold tracking-tight text-texto", compacto ? "text-[15px]" : "text-base")}>
+              <p className={cn("truncate font-bold tracking-tight text-texto", medidas.tituloMarca)}>
                 {nomeDaClinica === "SystemOdont" ? (
                   <>
                     System<span className="bg-linear-to-r from-ouro to-ciano bg-clip-text text-transparent">Odont</span>
@@ -623,7 +741,7 @@ function BarraLateral({
           <p
             className={cn(
               "shrink-0 px-7 text-[10px] font-bold tracking-[0.18em] text-texto-apagado uppercase",
-              compacto ? "pt-3" : "pt-5",
+              medidas.rotuloMenu,
             )}
           >
             Menu
@@ -638,16 +756,16 @@ function BarraLateral({
             // começa do topo (nada fica cortado)
             "flex flex-1 flex-col justify-center-safe overflow-x-hidden overflow-y-auto",
             !precisa && "sem-barra",
-            compacto ? "py-3" : "py-5",
+            medidas.nav,
             recolhido ? "px-3" : "px-4",
           )}
         >
-          <div ref={conteudo} className={cn("w-full", compacto ? "space-y-0.5" : "space-y-1")}>
-            <ItemLateral item={PAINEL} recolhido={recolhido} compacto={compacto} />
+          <div ref={conteudo} className={cn("w-full", medidas.lista)}>
+            <ItemLateral item={PAINEL} recolhido={recolhido} densidade={densidade} />
 
             <GrupoPacientes
               recolhido={recolhido}
-              compacto={compacto}
+              densidade={densidade}
               flutuante={flutuante}
               temAtivo={pacientesAtivo}
               aberto={grupoAberto}
@@ -656,7 +774,7 @@ function BarraLateral({
             />
 
             {MENU_GERAL.map((item) => (
-              <ItemLateral key={item.rota} item={item} recolhido={recolhido} compacto={compacto} />
+              <ItemLateral key={item.rota} item={item} recolhido={recolhido} densidade={densidade} />
             ))}
           </div>
         </nav>
@@ -665,7 +783,7 @@ function BarraLateral({
         <div
           className={cn(
             "shrink-0 px-4",
-            compacto ? "space-y-0.5 pt-2.5 pb-3" : "space-y-1 pt-3 pb-3.5",
+            medidas.rodape,
             recolhido ? "px-3" : "border-t border-borda",
           )}
         >
@@ -673,10 +791,10 @@ function BarraLateral({
             <div
               className={cn(
                 "flex items-center gap-3 rounded-2xl border border-borda bg-white/3 px-3",
-                compacto ? "py-2" : "py-2.5",
+                medidas.cartao,
               )}
             >
-              <Avatar nome={nome} foto={foto} tamanho={compacto ? "size-8" : "size-9"} />
+              <Avatar nome={nome} foto={foto} tamanho={medidas.avatar} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-semibold text-texto">{nome}</p>
                 <p className="truncate text-[11px] text-texto-suave">{papel}</p>
@@ -691,17 +809,17 @@ function BarraLateral({
               aria-label={recolhido ? "Sair" : undefined}
               className={cn(
                 "group flex w-full items-center gap-3 rounded-2xl text-sm font-medium text-texto-suave transition hover:bg-perigo/8 hover:text-perigo",
-                compacto ? "py-1.5" : "py-2",
+                medidas.item,
                 recolhido ? "justify-center px-0" : "px-3",
               )}
             >
               <span
                 className={cn(
                   "grid shrink-0 place-items-center rounded-xl border border-borda bg-white/3 text-texto-suave transition group-hover:border-perigo/30 group-hover:bg-perigo/10 group-hover:text-perigo",
-                  recolhido ? "size-10" : compacto ? "size-8" : "size-9",
+                  recolhido ? medidas.iconeFechado : medidas.icone,
                 )}
               >
-                <LogOut className={compacto && !recolhido ? "size-4" : "size-4.5"} />
+                <LogOut className={recolhido ? "size-4.5" : medidas.svg} />
               </span>
               {!recolhido && <span className="truncate">Sair</span>}
             </button>
@@ -784,7 +902,6 @@ function DialogoSaida({ aberto, saindo, aoFechar, aoConfirmar }: PropriedadesSai
 /* Layout                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Casca do sistema: menu lateral, barra de cima e a tela da vez. */
 /** Chegou mensagem de paciente e você está em outra tela: avisa com "Responder". */
 function AvisoDeMensagens({ rotaAtual }: { rotaAtual: string }) {
   const navegar = useNavigate();
@@ -813,6 +930,7 @@ function AvisoDeMensagens({ rotaAtual }: { rotaAtual: string }) {
   return null;
 }
 
+/** Casca do sistema: menu lateral, barra de cima e a tela da vez. */
 export function LayoutSistema() {
   const localizacao = useLocation();
   const areaPrincipal = useRef<HTMLElement>(null);
@@ -822,7 +940,8 @@ export function LayoutSistema() {
     areaPrincipal.current?.scrollTo({ top: 0 });
   }, [localizacao.pathname]);
   const estreito = useSyncExternalStore(assinarLargura, () => CONSULTA_ESTREITO.matches);
-  const compacto = useMenuCompacto();
+  const densidade = useDensidade();
+  const medidas = DENSIDADES[densidade];
 
   const [recolhido, setRecolhido] = useState(false);
   const [gaveta, setGaveta] = useState(false);
@@ -869,7 +988,7 @@ export function LayoutSistema() {
   }
 
   const propriedadesBarra = {
-    compacto,
+    densidade,
     grupoAberto,
     pacientesAtivo,
     nome: nomeCompleto,
@@ -893,7 +1012,7 @@ export function LayoutSistema() {
       {/* Menu fixo (a partir de 1024px) */}
       {!estreito && (
         <motion.aside
-          animate={{ width: barraRecolhida ? (compacto ? LARGURA_FECHADA_COMPACTA : LARGURA_FECHADA) : LARGURA_ABERTA }}
+          animate={{ width: barraRecolhida ? medidas.larguraFechada : LARGURA_ABERTA }}
           transition={{ duration: 0.28, ease: SUAVE }}
           className="relative z-30 shrink-0 border-r border-borda bg-linear-to-b from-superficie to-fundo"
         >
@@ -920,7 +1039,7 @@ export function LayoutSistema() {
             className={cn(
               "absolute -right-4 z-40 grid size-8 place-items-center rounded-full border border-borda-forte bg-elevado text-texto-suave shadow-lg shadow-black/40 transition-colors hover:border-ouro/50 hover:text-ouro focus-visible:ring-2 focus-visible:ring-ouro/40 focus-visible:outline-none",
               // Metade do botão (16px) acima da linha: top = altura da faixa − 16px
-              compacto ? "top-12" : "top-16",
+              medidas.botaoRecolher,
             )}
           >
             <AnimatePresence mode="wait" initial={false}>
@@ -987,7 +1106,7 @@ export function LayoutSistema() {
         <header
           className={cn(
             "flex shrink-0 items-center gap-3 border-b border-borda bg-fundo/70 px-4 backdrop-blur-xl sm:px-6",
-            compacto ? "h-16" : "h-20",
+            medidas.faixa,
           )}
         >
           {estreito && (
@@ -1032,7 +1151,7 @@ export function LayoutSistema() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2, ease: SUAVE }}
-              className={cn("mx-auto w-full max-w-7xl", compacto ? "p-4 sm:p-5" : "p-4 sm:p-6")}
+              className={cn("mx-auto w-full max-w-7xl", medidas.conteudo)}
             >
               <Outlet />
             </motion.div>

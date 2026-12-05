@@ -5,6 +5,7 @@ import { sair } from "@/services/auth.service";
 import { infoDaConta, mensagemDeErroAuth, reenviarConfirmacao, trocarEmail, trocarSenha } from "@/services/configuracoes.service";
 import { cn } from "@/utils/classes";
 import { notificar } from "@/utils/notificar";
+import { ExcluirConta } from "./ExcluirConta";
 import { CabecalhoAba, LinhaInfo, Secao } from "./Pecas";
 
 const PROVEDOR: Record<string, string> = { password: "E-mail e senha", "google.com": "Google", "facebook.com": "Facebook", "apple.com": "Apple" };
@@ -28,7 +29,7 @@ const NIVEIS = [
 
 const dataLonga = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) : "—");
 
-/** Acesso: e-mail, senha e sair. */
+/** Acesso: e-mail, senha, sair e excluir a conta. */
 export function AbaConta() {
   const [info] = useState(infoDaConta);
   const comSenha = info?.provedores.includes("password") ?? false;
@@ -122,6 +123,8 @@ export function AbaConta() {
           {saindo ? <LoaderCircle className="size-4 animate-spin" /> : <LogOut className="size-4" />} Sair da conta
         </button>
       </Secao>
+
+      <ExcluirConta />
     </div>
   );
 }

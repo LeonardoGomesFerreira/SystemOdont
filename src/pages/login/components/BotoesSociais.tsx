@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Botao } from "@/components/ui/Botao";
 import {
@@ -40,6 +41,18 @@ function LogoFacebook() {
   );
 }
 
+/** Ícone do aviso "Continue o login no navegador": logo da conta + carregando no canto. */
+function IconeAguardando({ provedor }: { provedor: Provedor }) {
+  return (
+    <span className="relative grid size-full place-items-center">
+      {provedor === "google" ? <LogoGoogle /> : <LogoFacebook />}
+      <span className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full border border-borda-forte bg-elevado text-ouro shadow-md">
+        <LoaderCircle className="size-3 animate-spin" />
+      </span>
+    </span>
+  );
+}
+
 /** Separador + botões do Google e do Facebook. */
 export function BotoesSociais({ aoErrar, texto = "ou continue com" }: BotoesSociaisProps) {
   const [carregando, setCarregando] = useState<Provedor | null>(null);
@@ -51,6 +64,7 @@ export function BotoesSociais({ aoErrar, texto = "ou continue com" }: BotoesSoci
     const aviso = loginSocialPeloNavegador
       ? toast.loading("Continue o login no navegador...", {
           description: `Escolha sua conta ${provedor === "google" ? "Google" : "do Facebook"} e volte para cá.`,
+          icon: <IconeAguardando provedor={provedor} />,
           duration: Infinity,
           action: { label: "Cancelar", onClick: () => void cancelarLoginNoNavegador() },
         })

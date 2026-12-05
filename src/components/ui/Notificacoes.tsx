@@ -50,7 +50,9 @@ export function Notificacoes() {
         classNames: {
           toast:
             "group flex w-(--width) items-center gap-3 overflow-hidden rounded-2xl border border-borda-forte bg-elevado/95 py-3 pr-11 pl-3 text-texto shadow-2xl shadow-black/50 backdrop-blur-xl font-sans",
-          icon: "grid size-10 shrink-0 place-items-center rounded-xl border-borda bg-white/5 text-texto-suave [&>svg]:m-0",
+          icon: "relative grid size-10 shrink-0 place-items-center rounded-xl border-borda bg-white/5 text-texto-suave [&>svg]:m-0",
+          // O sonner deixa o carregando "solto" (absolute) e ele ia parar no meio do texto: aqui ele volta para dentro do quadradinho
+          loader: "static! translate-none! transform-none! grid place-items-center",
           content: "min-w-0 flex-1",
           title: "text-[13.5px] leading-snug font-semibold",
           description: "mt-0.5 text-[12.5px] leading-snug text-texto-suave",

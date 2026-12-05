@@ -11,9 +11,12 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   browserSessionPersistence,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   FacebookAuthProvider,
   GoogleAuthProvider,
   indexedDBLocalPersistence,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   sendPasswordResetEmail,
   setPersistence,
   signInWithCredential,
@@ -21,6 +24,7 @@ import {
   signInWithPopup,
   signOut,
   updateProfile,
+  type AuthCredential,
   type User,
 } from "firebase/auth";
 import { doc, getDoc, serverTimestamp } from "firebase/firestore";
@@ -133,7 +137,8 @@ interface CredencialExterna {
   accessToken?: string | null;
 }
 
-async function entrarPeloNavegador(provedor: "google" | "facebook"): Promise<User> {
+/** Abre o login no navegador (desktop) e devolve a credencial da conta escolhida. */
+async function credencialPeloNavegador(provedor: "google" | "facebook"): Promise<AuthCredential> {
   let recebida: CredencialExterna;
   try {
     recebida = await invoke<CredencialExterna>("login_externo", {
@@ -147,11 +152,13 @@ async function entrarPeloNavegador(provedor: "google" | "facebook"): Promise<Use
     throw new FirebaseError(codigo, codigo);
   }
 
-  const credencial =
-    provedor === "google"
-      ? GoogleAuthProvider.credential(recebida.idToken ?? null, recebida.accessToken ?? null)
-      : FacebookAuthProvider.credential(recebida.accessToken ?? "");
+  return provedor === "google"
+    ? GoogleAuthProvider.credential(recebida.idToken ?? null, recebida.accessToken ?? null)
+    : FacebookAuthProvider.credential(recebida.accessToken ?? "");
+}
 
+async function entrarPeloNavegador(provedor: "google" | "facebook"): Promise<User> {
+  const credencial = await credencialPeloNavegador(provedor);
   const resultado = await signInWithCredential(auth, credencial);
   await garantirPerfil(resultado.user, provedor);
   return resultado.user;
@@ -187,4 +194,33 @@ export async function entrarComFacebook(): Promise<User> {
 
 export async function sair(): Promise<void> {
   await signOut(auth);
+}
+
+/* ---------------------------------------------------------------------
+   Confirmar identidade de novo
+   O Firebase só deixa fazer coisas sensíveis (ex.: excluir a conta) se
+   a pessoa acabou de provar quem é. Com senha: digita a senha. Com
+   Google/Facebook: escolhe a conta de novo (no desktop, pelo navegador).
+   --------------------------------------------------------------------- */
+
+export type ConfirmacaoIdentidade = { tipo: "senha"; senha: string } | { tipo: "google" | "facebook" };
+
+export async function confirmarIdentidade(confirmacao: ConfirmacaoIdentidade): Promise<void> {
+  const usuario = auth.currentUser;
+  if (!usuario) throw new FirebaseError("auth/no-current-user", "Ninguém está logado.");
+
+  if (confirmacao.tipo === "senha") {
+    await reauthenticateWithCredential(usuario, EmailAuthProvider.credential(usuario.email ?? "", confirmacao.senha));
+    return;
+  }
+
+  if (loginSocialPeloNavegador) {
+    // Escolheu outra conta no navegador? O Firebase responde auth/user-mismatch.
+    await reauthenticateWithCredential(usuario, await credencialPeloNavegador(confirmacao.tipo));
+    return;
+  }
+
+  const provedor = confirmacao.tipo === "google" ? new GoogleAuthProvider() : new FacebookAuthProvider();
+  if (provedor instanceof GoogleAuthProvider) provedor.setCustomParameters({ prompt: "select_account" });
+  await reauthenticateWithPopup(usuario, provedor);
 }
