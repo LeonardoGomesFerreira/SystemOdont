@@ -35,7 +35,7 @@ export function FormEntrar({ aoTrocarModo, aoErrar }: FormEntrarProps) {
   async function enviar(dados: DadosEntrar) {
     try {
       const usuario = await entrarComEmail(dados.email, dados.senha, dados.lembrar);
-      toast.success(`Bem-vindo de volta, ${usuario.displayName?.split(" ")[0] ?? "doutor(a)"}!`);
+      toast.success(`Olá, ${usuario.displayName?.split(" ")[0] ?? "doutor(a)"}!`);
     } catch (erro) {
       toast.error(mensagemDeErro(erro));
       aoErrar();

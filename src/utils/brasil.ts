@@ -58,6 +58,23 @@ export function mascaraCpf(valor: string): string {
   return `${n.slice(0, 3)}.${n.slice(3, 6)}.${n.slice(6, 9)}-${n.slice(9)}`;
 }
 
+/**
+ * RG enquanto digita: "123456789" → "12.345.678-9" (aceita X no final, como em SP).
+ * RG de estados com mais de 9 dígitos fica só com os números (cada estado tem um formato).
+ */
+export function mascaraRg(valor: string): string {
+  const limpo = valor
+    .toUpperCase()
+    .replace(/[^0-9X]/g, "")
+    .replace(/X(?=.)/g, "") // X só vale como último dígito
+    .slice(0, 14);
+  if (limpo.length > 9) return limpo;
+  if (limpo.length <= 2) return limpo;
+  if (limpo.length <= 5) return `${limpo.slice(0, 2)}.${limpo.slice(2)}`;
+  if (limpo.length <= 8) return `${limpo.slice(0, 2)}.${limpo.slice(2, 5)}.${limpo.slice(5)}`;
+  return `${limpo.slice(0, 2)}.${limpo.slice(2, 5)}.${limpo.slice(5, 8)}-${limpo.slice(8)}`;
+}
+
 /** Confere os dois dígitos verificadores do CPF (pega CPF digitado errado). */
 export function cpfValido(valor: string): boolean {
   const n = apenasNumeros(valor);

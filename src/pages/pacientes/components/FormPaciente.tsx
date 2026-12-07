@@ -45,6 +45,7 @@ import {
   isoParaDataBr,
   mascaraCep,
   mascaraCpf,
+  mascaraRg,
   mascaraTelefone,
   UFS,
 } from "@/utils/brasil";
@@ -187,7 +188,7 @@ export function FormPaciente({ aberto, paciente, todos, aoFechar, aoSalvar }: Fo
   const ultima = etapa === ETAPAS.length - 1;
 
   /* ---------- Máscaras ---------- */
-  function comMascara(campo: "cpf" | "telefone" | "responsavelTelefone" | "cep", mascara: (valor: string) => string) {
+  function comMascara(campo: "cpf" | "rg" | "telefone" | "responsavelTelefone" | "cep", mascara: (valor: string) => string) {
     const registro = register(campo);
     return {
       ...registro,
@@ -524,10 +525,11 @@ export function FormPaciente({ aberto, paciente, todos, aoFechar, aoSalvar }: Fo
                               rotulo="RG"
                               icone={BadgeCheck}
                               opcional
-                              placeholder="Ex.: 12.345.678-9"
+                              placeholder="00.000.000-0"
                               autoComplete="off"
                               erro={errors.rg?.message}
-                              {...register("rg")}
+                              valido={(valores.rg ?? "").replace(/\D/g, "").length >= 7 && !errors.rg}
+                              {...comMascara("rg", mascaraRg)}
                             />
 
                             {/* Situação */}

@@ -22,6 +22,7 @@ import { ehAdministrador } from "@/services/consultorio.service";
 import { useAuthStore } from "@/stores/auth.store";
 import { notificar } from "@/utils/notificar";
 import { IMAGENS } from "@/constants/imagens";
+import { textosBoasVindas, useBoasVindas } from "@/hooks/useBoasVindas";
 import { useMomento } from "@/hooks/useMomento";
 import { MenuStatus } from "@/pages/agenda/components/StatusAgendamento";
 import { AvatarPaciente } from "@/pages/pacientes/components/AvatarPaciente";
@@ -232,6 +233,8 @@ function LinhaPasso({ passo, indice }: { passo: Passo; indice: number }) {
 export function PainelPage() {
   const { momento, data } = useMomento();
   const apelido = primeiroNome(usePerfil((estado) => estado.nome));
+  const tratamento = usePerfil((estado) => estado.tratamento);
+  const usuario = useAuthStore((estado) => estado.usuario);
 
   const resumo = useResumoPacientes();
   // Enquanto o banco responde, os cartões mostram blocos cinzentos em vez
@@ -308,6 +311,17 @@ export function PainelPage() {
     if (feitos === passos.length) PASSOS_CONCLUIDOS.marcar();
   }, [feitos, passos.length]);
 
+  /* ---------- Saudação (muda conforme a visita) ---------- */
+  const boasVindas = useBoasVindas({
+    uid: usuario?.uid,
+    contaCriadaEm: usuario?.metadata.creationTime,
+    carregando: carregando || carregandoAgenda,
+    totalPacientes,
+    configurado: feitos === passos.length,
+    configuradoAntes: PASSOS_CONCLUIDOS.lido(),
+  });
+  const saudacao = textosBoasVindas(boasVindas, momento, apelido, tratamento);
+
   return (
     <div className="space-y-6">
       {/* ---------- Boas-vindas ---------- */}
@@ -331,24 +345,29 @@ export function PainelPage() {
 
         <div className="relative max-w-2xl">
           <p className="text-sm font-medium text-ouro">
-            {momento} · <span className="inline-block text-texto-suave first-letter:uppercase">{data}</span>
+            {saudacao.mostrarMomento ? (
+              <>
+                {momento} · <span className="inline-block text-texto-suave first-letter:uppercase">{data}</span>
+              </>
+            ) : (
+              <span className="inline-block first-letter:uppercase">{data}</span>
+            )}
           </p>
 
           <h2 className="mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
-            Bem-vindo de volta{apelido && `, ${apelido}`}!{" "}
+            {saudacao.titulo}{" "}
             <motion.span
               aria-hidden
               className="inline-block origin-bottom-right"
               animate={{ rotate: [0, 16, -8, 16, 0] }}
               transition={{ duration: 1.6, ease: "easeInOut", repeat: Infinity, repeatDelay: 4 }}
             >
-              👋
+              {saudacao.emoji}
             </motion.span>
           </h2>
 
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-texto-suave">
-            Este é o painel da sua clínica. Aqui ficam os números do dia, o perfil dos pacientes e os atalhos para o
-            que você mais usa.
+            {saudacao.texto}
           </p>
 
           <div className="mt-5 flex flex-wrap gap-2.5">
