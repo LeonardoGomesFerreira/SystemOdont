@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { getVersion } from "@tauri-apps/api/app";
+import { ProcurarAtualizacoes } from "@/components/layout/Atualizacao";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   CalendarDays,
@@ -87,6 +88,7 @@ export function AbaSobre() {
         <LinhaInfo icone={desktop ? Laptop : Cloud} rotulo="Onde está rodando" valor={desktop ? "App para computador (atualiza sozinho)" : "Navegador (sempre na versão mais nova)"} />
         <LinhaInfo icone={Cloud} rotulo="Seus dados" valor="Salvos na nuvem (Google Firebase), em tempo real" />
         <LinhaInfo icone={ShieldCheck} rotulo="Privacidade" valor="Cada conta só enxerga os próprios dados" />
+        {desktop && <ProcurarAtualizacoes />}
       </Secao>
 
       <div>

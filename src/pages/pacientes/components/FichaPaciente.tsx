@@ -180,7 +180,7 @@ function Conteudo({ paciente, aoEditar, aoAlternarSituacao, aoExcluir }: Omit<Fi
       </div>
 
       {/* ---------- Informações ---------- */}
-      <div className="sem-barra flex-1 space-y-3 overflow-y-auto px-6 py-5">
+      <div className="barra-fina flex-1 space-y-3 overflow-y-auto px-6 py-5">
         <BlocoAnamnese paciente={paciente} />
 
         <Bloco icone={IdCard} titulo="Documentos">

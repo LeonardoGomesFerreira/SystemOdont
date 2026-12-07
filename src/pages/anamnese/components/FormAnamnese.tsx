@@ -373,7 +373,7 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                 {/* ---------- Corpo: menu | perguntas | alertas ---------- */}
                 <div className="flex min-h-0 flex-1">
                   {/* Menu das seções */}
-                  <nav className="sem-barra hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-borda bg-black/10 p-3 lg:flex" aria-label="Seções da anamnese">
+                  <nav className="barra-fina hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-borda bg-black/10 p-3 lg:flex" aria-label="Seções da anamnese">
                     {NAVEGACAO.map((item) => {
                       const secao = SECOES_ANAMNESE.find((candidata) => candidata.id === item.id);
                       const perguntas = secao ? perguntasPara(sexo, secao) : [];
@@ -439,7 +439,7 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                   </nav>
 
                   {/* Perguntas */}
-                  <div ref={rolagem} onScroll={aoRolar} className="sem-barra relative min-w-0 flex-1 space-y-5 overflow-y-auto scroll-smooth px-4 py-5 sm:px-6">
+                  <div ref={rolagem} onScroll={aoRolar} className="barra-fina relative min-w-0 flex-1 space-y-5 overflow-y-auto scroll-smooth px-4 py-5 sm:px-6">
                     {/* Alertas no celular / telas menores */}
                     <AnimatePresence initial={false}>
                       {alertasAbertos && (
@@ -575,7 +575,7 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                   </div>
 
                   {/* Alertas ao vivo */}
-                  <aside className="sem-barra hidden w-80 shrink-0 overflow-y-auto border-l border-borda bg-black/10 p-4 xl:block">
+                  <aside className="barra-fina hidden w-80 shrink-0 overflow-y-auto border-l border-borda bg-black/10 p-4 xl:block">
                     <div className="mb-4 flex items-center gap-2.5">
                       <span className={cn("grid size-9 place-items-center rounded-xl border", criticos ? "border-perigo/30 bg-perigo/10 text-perigo" : "border-borda bg-white/4 text-texto-suave")}>
                         <ShieldAlert className="size-4.5" />

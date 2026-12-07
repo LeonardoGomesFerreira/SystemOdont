@@ -1,7 +1,8 @@
 /**
  * Configurações: perfil, clínica, conta (senha/e-mail) e cópia dos dados.
  *
- * Perfil e clínica ficam no documento usuarios/{id} (o mesmo que o menu lê).
+ * Perfil fica em usuarios/{id} (é da pessoa). A clínica fica em
+ * consultorios/{id} (é do consultório, igual para toda a equipe).
  * Senha e e-mail são do Firebase Auth (pedem a senha atual por segurança).
  */
 import {
@@ -17,7 +18,8 @@ import {
 import { doc, getDocs, serverTimestamp } from "firebase/firestore";
 import { setDoc } from "@/services/firebase/gravacao";
 import { db } from "@/services/firebase/conexao";
-import { minhaColecao } from "@/services/firebase/dados";
+import { meuConsultorio, minhaColecao } from "@/services/firebase/dados";
+import { useAuthStore } from "@/stores/auth.store";
 import type { DadosClinica } from "@/stores/perfil.store";
 
 const autenticacao = () => getAuth(db.app);
@@ -46,13 +48,20 @@ export interface DadosPerfil {
 export async function salvarPerfil(dados: DadosPerfil): Promise<void> {
   const usuario = usuarioAtual();
   await setDoc(doc(db, "usuarios", usuario.uid), { ...dados, atualizadoEm: serverTimestamp() }, { merge: true });
+  // O dono é o dentista responsável: receitas da equipe sem CRO saem no nome dele
+  if (useAuthStore.getState().consultorio?.papel === "dono") {
+    await setDoc(
+      meuConsultorio(),
+      { responsavel: { nome: dados.nome, tratamento: dados.tratamento ?? "", cro: dados.cro, especialidade: dados.especialidade } },
+      { merge: true },
+    );
+  }
   // O nome também vai para o login (aparece no Google, e-mails do Firebase...)
   if (dados.nome && dados.nome !== usuario.displayName) await updateProfile(usuario, { displayName: dados.nome }).catch(() => undefined);
 }
 
 export async function salvarClinica(nome: string, dados: DadosClinica): Promise<void> {
-  const usuario = usuarioAtual();
-  await setDoc(doc(db, "usuarios", usuario.uid), { clinica: nome, dadosClinica: dados, atualizadoEm: serverTimestamp() }, { merge: true });
+  await setDoc(meuConsultorio(), { nome, dadosClinica: dados, atualizadoEm: serverTimestamp() }, { merge: true });
 }
 
 /* ------------------------------------------------------------------ */
@@ -126,6 +135,7 @@ export const COLECOES_COPIA = [
   { id: "odontogramas", rotulo: "Odontogramas" },
   { id: "evolucoes", rotulo: "Evoluções" },
   { id: "orcamentos", rotulo: "Orçamentos" },
+  { id: "documentos", rotulo: "Receitas e atestados" },
   { id: "lancamentos", rotulo: "Financeiro" },
   { id: "conversas", rotulo: "Conversas" },
 ] as const;

@@ -4,9 +4,11 @@ import { db } from "@/services/firebase/conexao";
 import { useAuthStore } from "@/stores/auth.store";
 
 /**
- * Perfil de quem está logado e os dados da clínica, lidos de usuarios/{id}.
+ * Perfil de quem está logado (usuarios/{id}: nome, foto, CRO...) e os dados
+ * da clínica, que agora são do CONSULTÓRIO (consultorios/{id}: nome, logo,
+ * endereço) e iguais para toda a equipe.
  * Fica "escutando" o Firestore: se algo mudar (nome, logo da clínica...),
- * o menu, o painel e a impressão dos orçamentos se atualizam sozinhos.
+ * o menu, o painel e a impressão dos documentos se atualizam sozinhos.
  */
 export interface DadosClinica {
   cnpj: string;
@@ -54,6 +56,18 @@ export interface EstadoPerfil {
   /** Nome da clínica (aparece no menu e nos documentos). */
   clinica: string;
   dadosClinica: DadosClinica;
+  /**
+   * Dentista responsável pelo consultório (o dono). Receitas e atestados
+   * gerados por quem não tem CRO (ex.: recepção) saem no nome dele.
+   */
+  responsavel: ResponsavelClinica;
+}
+
+export interface ResponsavelClinica {
+  nome: string;
+  tratamento: Tratamento;
+  cro: string;
+  especialidade: string;
 }
 
 export const CLINICA_VAZIA: DadosClinica = {
@@ -83,11 +97,15 @@ const VAZIO: EstadoPerfil = {
   telefone: "",
   clinica: "",
   dadosClinica: CLINICA_VAZIA,
+  responsavel: { nome: "", tratamento: "", cro: "", especialidade: "" },
 };
 
 export const usePerfil = create<EstadoPerfil>(() => VAZIO);
 
 let pararDeOuvir: Unsubscribe | null = null;
+let pararDeOuvirConsultorio: Unsubscribe | null = null;
+
+const lerTratamento = (valor: unknown): Tratamento => (valor === "Dr." || valor === "Dra." ? valor : "");
 
 function texto(valor: unknown): string {
   return typeof valor === "string" ? valor : "";
@@ -110,7 +128,8 @@ export function enderecoDaClinica(dados: DadosClinica): string {
 function acompanhar(uid: string | null) {
   pararDeOuvir?.();
   pararDeOuvir = null;
-  usePerfil.setState(VAZIO);
+  const { clinica, dadosClinica, responsavel } = usePerfil.getState();
+  usePerfil.setState({ ...VAZIO, clinica, dadosClinica, responsavel });
   if (!uid) return;
 
   const usuario = useAuthStore.getState().usuario as { displayName?: string | null; email?: string | null; photoURL?: string | null } | null;
@@ -129,14 +148,12 @@ function acompanhar(uid: string | null) {
       usePerfil.setState({
         carregando: false,
         nome: texto(dados.nome) || atual.nome,
-        tratamento: dados.tratamento === "Dr." || dados.tratamento === "Dra." ? dados.tratamento : "",
+        tratamento: lerTratamento(dados.tratamento),
         email: texto(dados.email) || atual.email,
         foto: texto(dados.foto) || atual.foto,
         especialidade: texto(dados.especialidade),
         cro: texto(dados.cro),
         telefone: texto(dados.telefone),
-        clinica: texto(dados.clinica),
-        dadosClinica: lerClinica(dados.dadosClinica),
       });
     },
     (erro) => {
@@ -145,6 +162,43 @@ function acompanhar(uid: string | null) {
     },
   );
 }
+
+/** Dados da clínica: vêm do consultório (iguais para toda a equipe). */
+function acompanharConsultorio(consultorioId: string | null) {
+  pararDeOuvirConsultorio?.();
+  pararDeOuvirConsultorio = null;
+  usePerfil.setState({ clinica: "", dadosClinica: CLINICA_VAZIA, responsavel: VAZIO.responsavel });
+  if (!consultorioId) return;
+
+  pararDeOuvirConsultorio = onSnapshot(
+    doc(db, "consultorios", consultorioId),
+    (instantaneo) => {
+      const dados = instantaneo.data() ?? {};
+      const responsavel = (dados.responsavel && typeof dados.responsavel === "object" ? dados.responsavel : {}) as Record<string, unknown>;
+      usePerfil.setState({
+        clinica: texto(dados.nome),
+        dadosClinica: lerClinica(dados.dadosClinica),
+        responsavel: {
+          nome: texto(responsavel.nome),
+          tratamento: lerTratamento(responsavel.tratamento),
+          cro: texto(responsavel.cro),
+          especialidade: texto(responsavel.especialidade),
+        },
+      });
+    },
+    (erro) => console.warn("Não consegui ler os dados da clínica:", erro),
+  );
+}
+
+let consultorioAtual: string | null = null;
+useAuthStore.subscribe((estado) => {
+  const id = estado.consultorio?.id ?? null;
+  if (id === consultorioAtual) return;
+  consultorioAtual = id;
+  acompanharConsultorio(id);
+});
+consultorioAtual = useAuthStore.getState().consultorio?.id ?? null;
+if (consultorioAtual) acompanharConsultorio(consultorioAtual);
 
 // Sempre que o login muda, o perfil acompanha.
 let uidAtual: string | null = null;

@@ -73,7 +73,7 @@ export function ContasAPagar({ contas, carregando, aoPagar, aoAbrir }: ContasAPa
           )}
         </div>
 
-        <div className="sem-barra mt-3 flex gap-1 overflow-x-auto rounded-xl border border-borda bg-white/3 p-1" role="tablist">
+        <div className="barra-fina mt-3 flex gap-1 overflow-x-auto rounded-xl border border-borda bg-white/3 p-1" role="tablist">
           {ABAS.map((opcao) => {
             const ativa = aba === opcao.id;
             return (

@@ -314,7 +314,7 @@ export function CampoData({
               initial={{ opacity: 0, y: -6, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.18, ease: SUAVE }}
-              className="sem-barra max-h-(--radix-popover-content-available-height) w-70 overflow-y-auto rounded-2xl border border-borda-forte bg-elevado/95 p-2.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
+              className="barra-fina max-h-(--radix-popover-content-available-height) w-70 overflow-y-auto rounded-2xl border border-borda-forte bg-elevado/95 p-2.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
             >
               {/* Cabeçalho: título (clique para subir: dias → meses → anos) e setas */}
               <div className="mb-1.5 flex items-center gap-0.5">

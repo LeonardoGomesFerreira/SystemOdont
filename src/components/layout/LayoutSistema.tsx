@@ -31,7 +31,11 @@ import {
 } from "lucide-react";
 import { IMAGENS } from "@/constants/imagens";
 import { useMenuCompacto } from "@/hooks/useMenuCompacto";
+import { BackupAutomatico } from "@/components/layout/BackupAutomatico";
+import { AvisoAtualizacao, BotaoAtualizacao, CentroAtualizacao } from "@/components/layout/Atualizacao";
 import { sair } from "@/services/auth.service";
+import { ehAdministrador, NOME_PAPEL } from "@/services/consultorio.service";
+import { useAuthStore } from "@/stores/auth.store";
 import { usePerfil } from "@/stores/perfil.store";
 import { cn } from "@/utils/classes";
 import { ehWeb } from "@/utils/plataforma";
@@ -52,8 +56,11 @@ const LARGURA_ABERTA = 272;
  * - apertado: SÓ NA WEB, abaixo de 700px — o navegador (abas + endereço +
  *   barra de tarefas) chega aqui num notebook comum. Mesma cara, menos folga:
  *   a lista fechada cabe inteira e a rolagem só aparece quando Pacientes abre.
+ *   (Funcionário, que tem menos itens, fica no compacto: um pouco maior.)
+ * - confortavel: SÓ NO DESKTOP, para o funcionário em janela baixa — igual ao
+ *   compacto, com os itens do menu um pouco mais altos (ele tem menos itens).
  */
-type Densidade = "normal" | "compacto" | "apertado";
+type Densidade = "normal" | "compacto" | "confortavel" | "apertado";
 
 interface MedidasDensidade {
   /** Faixa da marca e barra de cima (as duas linhas se encontram) */
@@ -116,6 +123,25 @@ const DENSIDADES: Record<Densidade, MedidasDensidade> = {
     conteudo: "p-4 sm:p-5",
     larguraFechada: 82,
   },
+  confortavel: {
+    faixa: "h-16",
+    botaoRecolher: "top-12",
+    logoAberto: "size-12",
+    logoFechado: "size-14",
+    tituloMarca: "text-[15px]",
+    rotuloMenu: "pt-3",
+    nav: "py-3",
+    lista: "space-y-1",
+    item: "py-2",
+    icone: "size-8",
+    iconeFechado: "size-10",
+    svg: "size-4",
+    rodape: "space-y-0.5 pt-2.5 pb-3",
+    cartao: "py-2",
+    avatar: "size-8",
+    conteudo: "p-4 sm:p-5",
+    larguraFechada: 82,
+  },
   apertado: {
     faixa: "h-14",
     botaoRecolher: "top-10",
@@ -139,10 +165,20 @@ const DENSIDADES: Record<Densidade, MedidasDensidade> = {
 
 // Abaixo desta altura o menu passa para o tamanho "apertado"
 const CONSULTA_APERTADO = window.matchMedia("(max-height: 700px)");
+// Funcionário (menu menor) só volta ao "apertado" abaixo desta altura
+const CONSULTA_MUITO_BAIXA = window.matchMedia("(max-height: 604px)");
+// Desktop: abaixo desta altura o funcionário volta ao "compacto" (o "confortavel" não caberia)
+const CONSULTA_BAIXA_DESKTOP = window.matchMedia("(max-height: 660px)");
 
 function assinarAltura(aoMudar: () => void) {
   CONSULTA_APERTADO.addEventListener("change", aoMudar);
-  return () => CONSULTA_APERTADO.removeEventListener("change", aoMudar);
+  CONSULTA_MUITO_BAIXA.addEventListener("change", aoMudar);
+  CONSULTA_BAIXA_DESKTOP.addEventListener("change", aoMudar);
+  return () => {
+    CONSULTA_BAIXA_DESKTOP.removeEventListener("change", aoMudar);
+    CONSULTA_APERTADO.removeEventListener("change", aoMudar);
+    CONSULTA_MUITO_BAIXA.removeEventListener("change", aoMudar);
+  };
 }
 
 /**
@@ -153,7 +189,15 @@ function assinarAltura(aoMudar: () => void) {
 function useDensidade(): Densidade {
   const compacto = useMenuCompacto();
   const apertado = useSyncExternalStore(assinarAltura, () => CONSULTA_APERTADO.matches);
-  if (apertado && ehWeb()) return "apertado";
+  const muitoBaixa = useSyncExternalStore(assinarAltura, () => CONSULTA_MUITO_BAIXA.matches);
+  const baixaDesktop = useSyncExternalStore(assinarAltura, () => CONSULTA_BAIXA_DESKTOP.matches);
+  // Funcionário tem menos itens no menu (sem Financeiro): na web sobra
+  // espaço, então ele fica no tamanho "compacto" (um pouco maior) em vez do
+  // "apertado" — a não ser que a janela seja baixa demais até para isso
+  const administrador = ehAdministrador(useAuthStore((estado) => estado.consultorio?.papel));
+  if (apertado && ehWeb()) return administrador || muitoBaixa ? "apertado" : "compacto";
+  // Desktop: o funcionário ganha itens um pouco mais altos no menu
+  if (compacto && !ehWeb() && !administrador && !baixaDesktop) return "confortavel";
   return compacto ? "compacto" : "normal";
 }
 
@@ -167,6 +211,8 @@ export interface ItemMenu {
   icone: LucideIcon;
   /** Linha de apoio, usada na dica do menu recolhido */
   detalhe: string;
+  /** Só aparece para o dono e os administradores */
+  soAdministrador?: boolean;
 }
 
 export const MENU_PACIENTES: ItemMenu[] = [
@@ -181,7 +227,7 @@ export const MENU_GERAL: ItemMenu[] = [
   { rota: "/chat", rotulo: "Chat", icone: MessageCircle, detalhe: "Conversas com pacientes" },
   { rota: "/orcamentos", rotulo: "Orçamentos", icone: FileText, detalhe: "Propostas e aprovações" },
   { rota: "/documentos", rotulo: "Documentos", icone: FilePenLine, detalhe: "Receitas, atestados e declarações" },
-  { rota: "/financeiro", rotulo: "Financeiro", icone: TrendingUp, detalhe: "Entradas por período" },
+  { rota: "/financeiro", rotulo: "Financeiro", icone: TrendingUp, detalhe: "Entradas por período", soAdministrador: true },
   { rota: "/servicos", rotulo: "Serviços", icone: Stethoscope, detalhe: "Procedimentos e valores" },
   { rota: "/configuracoes", rotulo: "Configurações", icone: Settings, detalhe: "Conta e preferências" },
 ];
@@ -695,6 +741,9 @@ function BarraLateral({
 }: PropriedadesBarra) {
   const { caixa, conteudo, precisa } = useBarraDoMenu();
   const medidas = DENSIDADES[densidade];
+  // Funcionário não vê os itens de administrador (ex.: Financeiro)
+  const administrador = ehAdministrador(useAuthStore((estado) => estado.consultorio?.papel));
+  const itensGerais = MENU_GERAL.filter((item) => administrador || !item.soAdministrador);
 
   return (
     <Tooltip.Provider delayDuration={80} skipDelayDuration={200}>
@@ -773,7 +822,7 @@ function BarraLateral({
               aoDefinirAberto={aoDefinirGrupo}
             />
 
-            {MENU_GERAL.map((item) => (
+            {itensGerais.map((item) => (
               <ItemLateral key={item.rota} item={item} recolhido={recolhido} densidade={densidade} />
             ))}
           </div>
@@ -954,6 +1003,7 @@ export function LayoutSistema() {
   const barraRecolhida = recolhido && !estreito;
   const nomeCompleto = usePerfil((estado) => estado.nome) || "Usuário";
   const especialidade = usePerfil((estado) => estado.especialidade);
+  const papel = useAuthStore((estado) => estado.consultorio?.papel ?? "dono");
   const email = usePerfil((estado) => estado.email);
   const foto = usePerfil((estado) => estado.foto);
   // O nome que aparece é o da clínica; enquanto não houver, "SystemOdont"
@@ -992,7 +1042,8 @@ export function LayoutSistema() {
     grupoAberto,
     pacientesAtivo,
     nome: nomeCompleto,
-    papel: especialidade || "Equipe da clínica",
+    // Dono/dentista: a especialidade. Equipe: o papel (Administrador, Funcionário).
+    papel: (papel === "dono" && especialidade) || NOME_PAPEL[papel],
     foto,
     nomeDaClinica,
     aoAlternarGrupo: abrirPacientes,
@@ -1105,7 +1156,7 @@ export function LayoutSistema() {
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header
           className={cn(
-            "flex shrink-0 items-center gap-3 border-b border-borda bg-fundo/70 px-4 backdrop-blur-xl sm:px-6",
+            "relative flex shrink-0 items-center gap-3 border-b border-borda bg-fundo/70 px-4 backdrop-blur-xl sm:px-6",
             medidas.faixa,
           )}
         >
@@ -1135,6 +1186,10 @@ export function LayoutSistema() {
             </AnimatePresence>
           </div>
 
+          {/* Atualização do app (desktop): logo girando no meio + botão */}
+          <CentroAtualizacao />
+          <BotaoAtualizacao />
+
           {/* Internet + o que falta enviar para a nuvem */}
           <IndicadorSincronizacao />
 
@@ -1158,6 +1213,8 @@ export function LayoutSistema() {
           </AnimatePresence>
         </main>
         <AvisoDeMensagens rotaAtual={localizacao.pathname} />
+        <BackupAutomatico />
+        <AvisoAtualizacao />
       </div>
 
       <DialogoSaida

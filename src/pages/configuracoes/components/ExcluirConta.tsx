@@ -1,5 +1,4 @@
 import { useEffect, useId, useState } from "react";
-import { useNavigate } from "react-router";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -18,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { confirmarIdentidade, type ConfirmacaoIdentidade } from "@/services/auth.service";
+import { fazerBackup } from "@/services/backup.service";
 import { infoDaConta } from "@/services/configuracoes.service";
 import { contarMeusDados, DADOS_DA_CONTA, excluirMinhaConta, mensagemDeErroExclusao, type IdDado } from "@/services/excluirConta.service";
 import { cn } from "@/utils/classes";
@@ -34,7 +34,7 @@ type Metodo = "senha" | "google" | "facebook";
 const NOME_METODO: Record<Exclude<Metodo, "senha">, string> = { google: "Google", facebook: "Facebook" };
 
 const CIENCIAS = [
-  "Entendo que todos os meus pacientes, agendamentos, prontuários, orçamentos, documentos e o financeiro serão apagados.",
+  "Entendo que todos os pacientes, agendamentos, prontuários, orçamentos, documentos e o financeiro do consultório serão apagados, e a equipe perde o acesso.",
   "Entendo que a exclusão é permanente: nem eu nem o suporte conseguiremos recuperar nada depois.",
   "Fiz uma cópia dos meus dados ou tenho certeza de que não vou precisar deles.",
 ];
@@ -161,7 +161,6 @@ interface PropsJanela {
 }
 
 function JanelaExcluir({ aberta, aoFechar }: PropsJanela) {
-  const navegar = useNavigate();
   const [etapa, setEtapa] = useState<Etapa>("aviso");
   const [contagem, setContagem] = useState<Record<IdDado, number> | null>(null);
   const [ciencias, setCiencias] = useState<boolean[]>(() => CIENCIAS.map(() => false));
@@ -172,12 +171,14 @@ function JanelaExcluir({ aberta, aoFechar }: PropsJanela) {
   const [confirmando, setConfirmando] = useState(false);
   const [progresso, setProgresso] = useState(0);
   const [erro, setErro] = useState("");
+  const [backup, setBackup] = useState<"parado" | "baixando" | "feito">("parado");
   const metodo = metodoDaConta();
 
   // Ao abrir: volta ao começo e conta o que a conta tem
   useEffect(() => {
     if (!aberta) return;
     setEtapa("aviso");
+    setBackup("parado");
     setCiencias(CIENCIAS.map(() => false));
     setPalavra("");
     setSenha("");
@@ -257,7 +258,7 @@ function JanelaExcluir({ aberta, aoFechar }: PropsJanela) {
     }
   }
 
-  const passosExclusao = [...DADOS_DA_CONTA.map(({ rotulo }) => rotulo), "Perfil e dados da clínica", "Login da conta"];
+  const passosExclusao = [...DADOS_DA_CONTA.map(({ rotulo }) => rotulo), "Equipe, clínica e perfil", "Login da conta"];
   const porcentagem = Math.round((progresso / passosExclusao.length) * 100);
 
   return (
@@ -355,7 +356,7 @@ function JanelaExcluir({ aberta, aoFechar }: PropsJanela) {
                             <p className="text-[13px] text-texto-suave">Sua conta ainda não tem pacientes nem registros cadastrados.</p>
                           )}
                           <p className="mt-3 flex items-center gap-2 border-t border-perigo/15 pt-3 text-[12.5px] text-texto-suave">
-                            <Trash2 className="size-3.5 shrink-0 text-perigo" /> Seu perfil, os dados da clínica, a logo e o seu login também.
+                            <Trash2 className="size-3.5 shrink-0 text-perigo" /> Seu perfil, os dados da clínica, a logo, o seu login e o acesso de <b className="text-texto">toda a equipe</b>.
                           </p>
                         </div>
 
@@ -369,17 +370,27 @@ function JanelaExcluir({ aberta, aoFechar }: PropsJanela) {
                         <div className="flex items-center gap-3 rounded-2xl border border-ciano/25 bg-ciano/8 px-4 py-3">
                           <DatabaseBackup className="size-5 shrink-0 text-ciano" />
                           <p className="flex-1 text-[13px] leading-snug text-texto-suave">
-                            <b className="text-texto">Quer guardar uma cópia?</b> Baixe seus dados antes de excluir.
+                            <b className="text-texto">Quer guardar uma cópia?</b> Baixe o backup (.zip) com tudo antes de excluir.
                           </p>
                           <button
                             type="button"
+                            disabled={backup === "baixando"}
                             onClick={() => {
-                              aoFechar();
-                              navegar("/configuracoes?aba=dados");
+                              setBackup("baixando");
+                              fazerBackup()
+                                .then(() => {
+                                  setBackup("feito");
+                                  notificar.sucesso("Backup baixado", { descricao: "O .zip está na pasta Downloads. Guarde num lugar seguro.", icone: DatabaseBackup });
+                                })
+                                .catch((falha: unknown) => {
+                                  setBackup("parado");
+                                  notificar.falha(falha, "Não consegui gerar o backup");
+                                });
                             }}
-                            className="shrink-0 rounded-xl border border-ciano/35 bg-ciano/10 px-3 py-2 text-[12.5px] font-semibold text-ciano transition hover:bg-ciano/18"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-ciano/35 bg-ciano/10 px-3 py-2 text-[12.5px] font-semibold text-ciano transition hover:bg-ciano/18 disabled:cursor-wait"
                           >
-                            Baixar cópia
+                            {backup === "baixando" ? <LoaderCircle className="size-3.5 animate-spin" /> : backup === "feito" ? <Check className="size-3.5" /> : null}
+                            {backup === "baixando" ? "Baixando..." : backup === "feito" ? "Baixado" : "Baixar backup"}
                           </button>
                         </div>
                       </motion.div>
@@ -535,7 +546,7 @@ export function ExcluirConta() {
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-semibold">Excluir conta</p>
           <p className="mt-0.5 text-[12.5px] leading-snug text-texto-suave">
-            Apaga para sempre seus pacientes, agenda, prontuários, orçamentos, documentos, financeiro e o seu login.
+            Apaga para sempre o consultório: pacientes, agenda, prontuários, orçamentos, documentos, financeiro, o acesso da equipe e o seu login.
           </p>
         </div>
         <button

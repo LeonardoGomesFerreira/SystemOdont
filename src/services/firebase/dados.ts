@@ -1,21 +1,22 @@
 /**
- * O "banco de dados" de cada dentista.
+ * O "banco de dados" de cada consultório.
  *
  * Tudo que for salvo no SystemOdont (pacientes, agenda, orçamentos...)
  * passa por aqui, e SEMPRE vai para dentro de:
  *
- *   usuarios/{id de quem está logado}/...
+ *   consultorios/{id do consultório de quem está logado}/...
  *
- * Assim uma pessoa nunca vê os dados de outra. E mesmo que alguém
- * tente "burlar" pelo código, as regras do firestore.rules bloqueiam.
- *
- * Exemplo de uso (quando fizermos a tela de pacientes):
+ * O dono, os administradores e os funcionários do MESMO consultório
+ * leem e gravam no mesmo lugar. Um consultório nunca vê os dados de outro:
+ * mesmo que alguém tente "burlar" pelo código, as regras do firestore.rules
+ * conferem se a pessoa é membro daquele consultório.
  *
  *   const pacientes = minhaColecao("pacientes");
  *   await addDoc(pacientes, { nome: "Maria" });
  */
 import { collection, doc, type CollectionReference, type DocumentReference } from "firebase/firestore";
 import { auth, db } from "@/services/firebase/conexao";
+import { useAuthStore } from "@/stores/auth.store";
 
 /** Id da conta logada. Dá erro claro se ninguém estiver logado. */
 export function idDoUsuarioLogado(): string {
@@ -24,12 +25,24 @@ export function idDoUsuarioLogado(): string {
   return usuario.uid;
 }
 
-/** Documento do perfil de quem está logado: usuarios/{id}. */
+/** Id do consultório de quem está logado. */
+export function idDoConsultorio(): string {
+  const consultorio = useAuthStore.getState().consultorio;
+  if (!consultorio) throw new Error("O consultório ainda não carregou. Espere um instante e tente de novo.");
+  return consultorio.id;
+}
+
+/** Documento do perfil PESSOAL de quem está logado: usuarios/{id}. */
 export function meuPerfil(): DocumentReference {
   return doc(db, "usuarios", idDoUsuarioLogado());
 }
 
-/** Uma coleção dentro do espaço de quem está logado: usuarios/{id}/{nome}. */
+/** Documento do consultório (nome, logo, endereço...): consultorios/{id}. */
+export function meuConsultorio(): DocumentReference {
+  return doc(db, "consultorios", idDoConsultorio());
+}
+
+/** Uma coleção do consultório: consultorios/{id}/{nome}. */
 export function minhaColecao(nome: string): CollectionReference {
-  return collection(db, "usuarios", idDoUsuarioLogado(), nome);
+  return collection(db, "consultorios", idDoConsultorio(), nome);
 }

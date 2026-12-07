@@ -226,7 +226,7 @@ export function SeletorServicos({ servicos, valor, aoMudar, erro }: SeletorServi
                   </Link>
                 </div>
               ) : (
-                <ul ref={lista} id={`${id}-lista`} role="listbox" aria-multiselectable className="sem-barra max-h-72 overflow-y-auto p-1.5">
+                <ul ref={lista} id={`${id}-lista`} role="listbox" aria-multiselectable className="barra-fina max-h-72 overflow-y-auto p-1.5">
                   {filtrados.map((servico, indice) => {
                     const marcado = valor.includes(servico.id);
                     const categoria = servico.categoria || "Sem categoria";

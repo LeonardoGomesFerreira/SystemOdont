@@ -20,11 +20,12 @@ let uidAtual: string | null = null;
 function acompanhar(uid: string | null) {
   pararDeOuvir?.();
   pararDeOuvir = null;
-  useLancamentos.setState({ carregando: true, lancamentos: [] });
+  // Sem permissão (funcionário) ou ninguém logado: lista vazia e já "carregada"
+  useLancamentos.setState({ carregando: Boolean(uid), lancamentos: [] });
   if (!uid) return;
 
   pararDeOuvir = onSnapshot(
-    collection(db, "usuarios", uid, "lancamentos"),
+    collection(db, "consultorios", uid, "lancamentos"),
     (instantaneo) => {
       const lancamentos = instantaneo.docs.map((documento) => lerLancamento(documento.id, documento.data({ serverTimestamps: "estimate" })));
       lancamentos.sort((a, b) => b.data.localeCompare(a.data) || (b.criadoEm?.getTime() ?? 0) - (a.criadoEm?.getTime() ?? 0));
@@ -37,13 +38,18 @@ function acompanhar(uid: string | null) {
   );
 }
 
+/** O financeiro só abre para dono e administradores (funcionário não lê nem o banco deixa). */
+function idFinanceiro(estado: { consultorio: { id: string; papel: string } | null }): string | null {
+  return estado.consultorio && estado.consultorio.papel !== "funcionario" ? estado.consultorio.id : null;
+}
+
 useAuthStore.subscribe((estado) => {
-  const uid = estado.usuario?.uid ?? null;
+  const uid = idFinanceiro(estado);
   if (uid === uidAtual) return;
   uidAtual = uid;
   acompanhar(uid);
 });
 
 // Se alguém já estiver logado quando este arquivo carregar, começa já.
-uidAtual = useAuthStore.getState().usuario?.uid ?? null;
+uidAtual = idFinanceiro(useAuthStore.getState());
 if (uidAtual) acompanhar(uidAtual);

@@ -172,7 +172,7 @@ export function HistoricoDocumentos({ documentos, carregando, paciente, abertoId
           <p className="text-xs text-texto-suave">Ao baixar, imprimir ou enviar, o documento fica guardado aqui.</p>
         </div>
       ) : (
-        <ul className="sem-barra max-h-[28rem] divide-y divide-borda overflow-y-auto">
+        <ul className="barra-fina max-h-[28rem] divide-y divide-borda overflow-y-auto">
           <AnimatePresence initial={false}>
             {filtrados.map((documento) => {
               const info = TIPO_POR_ID.get(documento.tipo)!;

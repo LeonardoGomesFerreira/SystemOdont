@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { LayoutSistema } from "@/components/layout/LayoutSistema";
+import { SoAdministrador } from "@/components/layout/SoAdministrador";
 import { AgendaPage } from "@/pages/agenda/AgendaPage";
 import { AnamnesePage } from "@/pages/anamnese/AnamnesePage";
 import { CalendarioPage } from "@/pages/calendario/CalendarioPage";
@@ -39,7 +40,8 @@ const roteador = createBrowserRouter([
       { path: "chat", element: <ChatPage /> },
       { path: "orcamentos", element: <OrcamentosPage /> },
       { path: "documentos", element: <DocumentosPage /> },
-      { path: "financeiro", element: <FinanceiroPage /> },
+      // Só dono e administradores
+      { path: "financeiro", element: <SoAdministrador><FinanceiroPage /></SoAdministrador> },
 
       { path: "configuracoes", element: <ConfiguracoesPage /> },
       // "Meu perfil" (menu da conta) abre direto a aba do perfil

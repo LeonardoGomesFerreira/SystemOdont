@@ -416,7 +416,7 @@ export function FormPaciente({ aberto, paciente, todos, aoFechar, aoSalvar }: Fo
                 <div className="h-px bg-borda" />
 
                 <form onSubmit={aoEnviar} noValidate className="relative flex min-h-0 flex-1 flex-col">
-                  <div className="sem-barra min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-5">
+                  <div className="barra-fina min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-6 py-5">
                     <AnimatePresence mode="wait" initial={false} custom={sentido}>
                       <motion.div
                         key={etapa}

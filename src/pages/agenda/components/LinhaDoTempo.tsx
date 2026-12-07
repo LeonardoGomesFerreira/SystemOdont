@@ -383,7 +383,7 @@ export function LinhaDoTempo({ data, agendamentos, destaque, aoAbrir, aoNovo, ao
       <div
         ref={area}
         onScroll={conferirAgoraVisivel}
-        className={cn("sem-barra relative max-h-[min(66vh,44rem)] overflow-y-auto overscroll-contain", arraste?.moveu && "select-none")}
+        className={cn("barra-fina relative max-h-[min(66vh,44rem)] overflow-y-auto overscroll-contain", arraste?.moveu && "select-none")}
       >
         <div className="relative flex" ref={estilo({ height: horas.length * ALTURA_HORA })}>
           {/* Coluna das horas */}

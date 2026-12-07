@@ -148,7 +148,7 @@ export function ListaConversas({ conversas, carregando, selecionadaId, aoAbrir, 
       )}
 
       {/* Lista */}
-      <div className="sem-barra min-h-0 flex-1 overflow-y-auto">
+      <div className="barra-fina min-h-0 flex-1 overflow-y-auto">
         {carregando ? (
           <div className="space-y-1 p-2">
             {Array.from({ length: 6 }, (_, indice) => (

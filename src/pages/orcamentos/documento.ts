@@ -43,12 +43,14 @@ export interface Assinatura {
 /** Monta a assinatura do documento a partir do perfil e da clínica. */
 export function assinaturaDoPerfil(perfil: EstadoPerfil): Assinatura {
   const clinica = perfil.dadosClinica;
+  // Quem gera o documento não tem CRO (ex.: recepção)? Sai no nome do dentista responsável.
+  const assina = !perfil.cro.trim() && perfil.responsavel.cro.trim() ? perfil.responsavel : perfil;
   return {
     clinica: perfil.clinica,
-    profissional: nomeComTratamento(perfil.tratamento, perfil.nome),
-    profissao: profissaoDe(perfil.tratamento, perfil.nome),
-    cro: perfil.cro,
-    especialidade: perfil.especialidade,
+    profissional: nomeComTratamento(assina.tratamento, assina.nome),
+    profissao: profissaoDe(assina.tratamento, assina.nome),
+    cro: assina.cro,
+    especialidade: assina.especialidade,
     email: clinica.email || perfil.email,
     logo: clinica.logo,
     cnpj: clinica.cnpj,

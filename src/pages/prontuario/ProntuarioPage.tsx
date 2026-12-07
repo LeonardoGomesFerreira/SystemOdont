@@ -191,7 +191,7 @@ function BarraAbas({ paciente, aba, aoTrocar }: { paciente: Paciente; aba: AbaPr
 
   return (
     <div className="sticky top-0 z-20 -mx-1 px-1 py-1">
-      <nav className="sem-barra flex gap-1 overflow-x-auto rounded-2xl border border-borda bg-elevado/90 p-1 shadow-lg shadow-black/20 backdrop-blur-xl" role="tablist" aria-label="Partes do prontuário">
+      <nav className="barra-fina flex gap-1 overflow-x-auto rounded-2xl border border-borda bg-elevado/90 p-1 shadow-lg shadow-black/20 backdrop-blur-xl" role="tablist" aria-label="Partes do prontuário">
         {ABAS.map((item) => {
           const ativa = aba === item.id;
           const Icone = item.icone;

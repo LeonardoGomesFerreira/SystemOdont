@@ -5,6 +5,7 @@ import { sair } from "@/services/auth.service";
 import { infoDaConta, mensagemDeErroAuth, reenviarConfirmacao, trocarEmail, trocarSenha } from "@/services/configuracoes.service";
 import { cn } from "@/utils/classes";
 import { notificar } from "@/utils/notificar";
+import { useAuthStore } from "@/stores/auth.store";
 import { ExcluirConta } from "./ExcluirConta";
 import { CabecalhoAba, LinhaInfo, Secao } from "./Pecas";
 
@@ -31,6 +32,7 @@ const dataLonga = (iso: string | null) => (iso ? new Date(iso).toLocaleDateStrin
 
 /** Acesso: e-mail, senha, sair e excluir a conta. */
 export function AbaConta() {
+  const ehDono = useAuthStore((estado) => estado.consultorio?.papel === "dono");
   const [info] = useState(infoDaConta);
   const comSenha = info?.provedores.includes("password") ?? false;
   const [enviando, setEnviando] = useState(false);
@@ -124,7 +126,8 @@ export function AbaConta() {
         </button>
       </Secao>
 
-      <ExcluirConta />
+      {/* Excluir apaga o consultório inteiro: só o dono */}
+      {ehDono && <ExcluirConta />}
     </div>
   );
 }

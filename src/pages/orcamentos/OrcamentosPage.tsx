@@ -320,7 +320,7 @@ export function OrcamentosPage() {
         </button>
       </div>
 
-      <div className="sem-barra -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Filtrar por situação">
+      <div className="barra-fina -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Filtrar por situação">
         {FILTROS.map(({ id, rotulo }) => {
           const ativo = filtro === id;
           const ponto = id === "todos" ? null : SITUACOES[id].ponto;

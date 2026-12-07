@@ -111,7 +111,7 @@ function BuscaMedicamento({ alertas, jaNaReceita, aoAdicionar }: { alertas: Set<
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.14 }}
             role="listbox"
-            className="sem-barra max-h-[min(22rem,var(--radix-popover-content-available-height))] overflow-y-auto rounded-2xl border border-borda-forte bg-elevado/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
+            className="barra-fina max-h-[min(22rem,var(--radix-popover-content-available-height))] overflow-y-auto rounded-2xl border border-borda-forte bg-elevado/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-xl"
           >
             {opcoes.map((opcao, indice) => {
               const novo = "novo" in opcao;

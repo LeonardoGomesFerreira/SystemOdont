@@ -91,7 +91,7 @@ export function GradeSemana({ domingo, hoje, selecionado, porDia, aniversarios, 
             </div>
 
             {/* Consultas */}
-            <div className="sem-barra flex flex-1 flex-col gap-1.5 overflow-y-auto p-1.5">
+            <div className="barra-fina flex flex-1 flex-col gap-1.5 overflow-y-auto p-1.5">
               {doDia.map((agendamento) => {
                 const config = STATUS[agendamento.status];
                 const pode = PODE_MOVER.includes(agendamento.status);

@@ -113,7 +113,7 @@ export function PainelDia(props: PainelDiaProps) {
       </div>
 
       {/* Lista */}
-      <div className="sem-barra flex-1 overflow-y-auto">
+      <div className="barra-fina flex-1 overflow-y-auto">
         {agendamentos.length === 0 ? (
           <div className="grid place-items-center gap-2 px-6 py-12 text-center">
             <span className="grid size-12 place-items-center rounded-2xl border border-borda bg-white/3 text-texto-apagado">

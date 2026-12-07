@@ -137,7 +137,7 @@ export function JanelaConversa(props: JanelaConversaProps) {
         <div
           ref={rolagem}
           onScroll={aoRolar}
-          className="sem-barra h-full overflow-y-auto bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.035)_1px,transparent_0)] bg-size-[22px_22px] px-3 py-4 sm:px-6"
+          className="barra-fina h-full overflow-y-auto bg-[radial-gradient(circle_at_1px_1px,rgb(255_255_255/0.035)_1px,transparent_0)] bg-size-[22px_22px] px-3 py-4 sm:px-6"
         >
           {carregando ? (
             <div className="space-y-3">
@@ -440,7 +440,7 @@ function Compositor({ rascunho, contexto, bloqueado, conectado, aoEnviar, aoUsar
           maxLength={4096}
           placeholder={estreito ? "Mensagem" : "Mensagem  ·  digite / para respostas rápidas"}
           aria-label="Mensagem"
-          className="sem-barra min-h-11 flex-1 resize-none rounded-xl border border-borda-forte bg-white/4 px-3.5 py-2.75 text-[14px] leading-snug text-texto transition outline-none placeholder:text-texto-apagado focus:border-sucesso/50 focus:ring-4 focus:ring-sucesso/10"
+          className="barra-fina min-h-11 flex-1 resize-none rounded-xl border border-borda-forte bg-white/4 px-3.5 py-2.75 text-[14px] leading-snug text-texto transition outline-none placeholder:text-texto-apagado focus:border-sucesso/50 focus:ring-4 focus:ring-sucesso/10"
         />
         <motion.button
           type="button"

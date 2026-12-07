@@ -1,11 +1,14 @@
 /**
- * Excluir a conta: apaga TODOS os dados do dentista e o login dele.
+ * Excluir a conta (só o DONO): apaga o CONSULTÓRIO inteiro e o login dele.
  *
- * Ordem (pensada para nunca deixar a pessoa "pela metade"):
+ * Ordem (pensada para as regras do banco e para nunca deixar "pela metade"):
  *   1. confirmarIdentidade()  — o Firebase exige login recente para excluir
- *   2. apaga cada coleção de usuarios/{id}/... (as mensagens de cada conversa antes)
- *   3. apaga o perfil usuarios/{id}
- *   4. apaga o login (Authentication)
+ *   2. apaga cada coleção de consultorios/{id}/... (as mensagens de cada conversa antes)
+ *   3. tira a equipe, apaga os dados da clínica e, por último, o cadastro do
+ *      próprio dono (ele precisa continuar membro até aqui para ter permissão)
+ *   4. apaga os dados antigos (usuarios/{id}/..., de antes da equipe) e o perfil
+ *   5. apaga o login (Authentication)
+ * Os funcionários perdem o acesso na hora (o consultório deixa de existir).
  *
  * Tudo espera a confirmação do servidor (não vale o "salvo no computador"
  * do modo offline): por isso exige internet.
@@ -15,6 +18,7 @@ import { deleteUser } from "firebase/auth";
 import {
   collection,
   deleteDoc,
+  doc,
   getCountFromServer,
   getDocsFromServer,
   limit,
@@ -23,7 +27,8 @@ import {
   type CollectionReference,
 } from "firebase/firestore";
 import { auth, db } from "@/services/firebase/conexao";
-import { meuPerfil, minhaColecao } from "@/services/firebase/dados";
+import { meuConsultorio, meuPerfil, minhaColecao } from "@/services/firebase/dados";
+import { useAuthStore } from "@/stores/auth.store";
 
 /** Tudo o que fica dentro de usuarios/{id}. Nova coleção no sistema? Coloque aqui também. */
 export const DADOS_DA_CONTA = [
@@ -88,21 +93,39 @@ export async function excluirMinhaConta(aoAvancar: (progresso: ProgressoExclusao
   if (!navigator.onLine) throw new FirebaseError("unavailable", "Sem conexão com a internet.");
   const usuario = auth.currentUser;
   if (!usuario) throw new FirebaseError("auth/no-current-user", "Ninguém está logado.");
+  if (useAuthStore.getState().consultorio?.papel !== "dono") {
+    throw new FirebaseError("permission-denied", "Só o dono pode excluir o consultório.");
+  }
 
+  const consultorio = meuConsultorio();
   const total = DADOS_DA_CONTA.length + 2;
   for (const [indice, { id, rotulo }] of DADOS_DA_CONTA.entries()) {
     aoAvancar({ etapa: indice, total, rotulo });
     if (id === "conversas") {
       // As mensagens ficam dentro de cada conversa: apaga elas primeiro
       await apagarColecao(minhaColecao("conversas"), (conversa) =>
-        apagarColecao(collection(db, "usuarios", usuario.uid, "conversas", conversa, "mensagens")).then(() => undefined),
+        apagarColecao(collection(consultorio, "conversas", conversa, "mensagens")).then(() => undefined),
       );
     } else {
       await apagarColecao(minhaColecao(id));
     }
   }
 
-  aoAvancar({ etapa: DADOS_DA_CONTA.length, total, rotulo: "Perfil e dados da clínica" });
+  aoAvancar({ etapa: DADOS_DA_CONTA.length, total, rotulo: "Equipe, clínica e perfil" });
+  // A equipe (menos o dono, que precisa continuar membro até o fim)
+  const equipe = await getDocsFromServer(collection(consultorio, "membros"));
+  for (const membro of equipe.docs) if (membro.id !== usuario.uid) await deleteDoc(membro.ref);
+  await deleteDoc(consultorio);
+  await deleteDoc(doc(consultorio, "membros", usuario.uid));
+  // Dados de antes da equipe (usuarios/{id}/...) e o perfil pessoal
+  for (const { id } of DADOS_DA_CONTA) {
+    const antiga = collection(db, "usuarios", usuario.uid, id);
+    if (id === "conversas") {
+      await apagarColecao(antiga, (conversa) => apagarColecao(collection(db, "usuarios", usuario.uid, "conversas", conversa, "mensagens")).then(() => undefined));
+    } else {
+      await apagarColecao(antiga);
+    }
+  }
   await deleteDoc(meuPerfil());
 
   aoAvancar({ etapa: DADOS_DA_CONTA.length + 1, total, rotulo: "Login da conta" });

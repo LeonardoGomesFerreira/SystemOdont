@@ -92,7 +92,7 @@ export function PainelDente({
         </div>
       </div>
 
-      <div className="sem-barra flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div className="barra-fina flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {futuro && (
           <p className="flex items-start gap-2 rounded-xl border border-sucesso/25 bg-sucesso/8 px-3 py-2 text-[12px] text-sucesso">
             <Sprout className="mt-0.5 size-4 shrink-0" />

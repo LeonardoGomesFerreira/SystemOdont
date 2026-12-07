@@ -27,7 +27,7 @@ function acompanhar(uid: string | null) {
   if (!uid) return;
 
   pararDeOuvir = onSnapshot(
-    collection(db, "usuarios", uid, "odontogramas"),
+    collection(db, "consultorios", uid, "odontogramas"),
     (instantaneo) => {
       const lista = instantaneo.docs.map((documento) => lerOdontograma(documento.id, documento.data()));
       lista.sort((a, b) => (b.atualizadoEm?.getTime() ?? Infinity) - (a.atualizadoEm?.getTime() ?? Infinity));
@@ -41,11 +41,11 @@ function acompanhar(uid: string | null) {
 }
 
 useAuthStore.subscribe((estado) => {
-  const uid = estado.usuario?.uid ?? null;
+  const uid = estado.consultorio?.id ?? null;
   if (uid === uidAtual) return;
   uidAtual = uid;
   acompanhar(uid);
 });
 
-uidAtual = useAuthStore.getState().usuario?.uid ?? null;
+uidAtual = useAuthStore.getState().consultorio?.id ?? null;
 if (uidAtual) acompanhar(uidAtual);

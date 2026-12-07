@@ -17,6 +17,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { faturamentoDe, variacao } from "@/constants/financeiro";
+import { situacaoDe } from "@/constants/orcamentos";
+import { ehAdministrador } from "@/services/consultorio.service";
+import { useAuthStore } from "@/stores/auth.store";
 import { notificar } from "@/utils/notificar";
 import { IMAGENS } from "@/constants/imagens";
 import { useMomento } from "@/hooks/useMomento";
@@ -274,6 +277,9 @@ export function PainelPage() {
   const carregandoOrcamentos = useOrcamentos((estado) => estado.carregando);
   const carregandoLancamentos = useLancamentos((estado) => estado.carregando);
   const carregandoDinheiro = carregandoOrcamentos || carregandoLancamentos;
+  // Funcionário não vê valores do financeiro: no lugar, os orçamentos em aberto
+  const administrador = ehAdministrador(useAuthStore((estado) => estado.consultorio?.papel));
+  const orcamentosAbertos = useMemo(() => orcamentos.filter((item) => situacaoDe(item.status, item.validade) === "pendente").length, [orcamentos]);
   const faturamento = useMemo(() => {
     const hoje = hojeIso();
     const mes = hoje.slice(0, 7);
@@ -389,6 +395,18 @@ export function PainelPage() {
           atraso={0.2}
           carregando={carregando}
         />
+        {!administrador ? (
+          <CartaoIndicador
+            rotulo="Orçamentos em aberto"
+            valor={orcamentosAbertos > 0 ? contar.format(orcamentosAbertos) : "—"}
+            apoio={orcamentosAbertos > 0 ? "Esperando a resposta do paciente" : "Nenhum esperando resposta"}
+            icone={FileText}
+            cor="bg-aviso/12 text-aviso"
+            brilho="bg-aviso"
+            atraso={0.26}
+            carregando={carregandoOrcamentos}
+          />
+        ) : (
         <CartaoIndicador
           rotulo="Faturamento do mês"
           valor={faturamento.atual > 0 ? dinheiro.format(faturamento.atual / 100) : "—"}
@@ -401,6 +419,7 @@ export function PainelPage() {
           atraso={0.26}
           carregando={carregandoDinheiro}
         />
+        )}
       </div>
 
       {/* ---------- Perfil dos pacientes ---------- */}
@@ -477,7 +496,7 @@ export function PainelPage() {
               </Link>
             </div>
           ) : (
-            <ul className="sem-barra max-h-96 divide-y divide-borda overflow-y-auto">
+            <ul className="barra-fina max-h-96 divide-y divide-borda overflow-y-auto">
               {consultas.hoje.map((item, indice) => {
                 const inicio = horaParaMinutos(item.hora);
                 const agora = minutosAgora();

@@ -37,7 +37,7 @@ export function PainelContato({ conversa, paciente, proxima, totalConsultas, aoF
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 24 }}
       transition={{ duration: 0.25, ease: SUAVE }}
-      className="sem-barra flex h-full w-80 shrink-0 flex-col overflow-y-auto border-l border-borda bg-elevado/40"
+      className="barra-fina flex h-full w-80 shrink-0 flex-col overflow-y-auto border-l border-borda bg-elevado/40"
     >
       <div className="flex items-center justify-between px-4 pt-3">
         <p className="text-[11px] font-bold tracking-[0.14em] text-texto-apagado uppercase">Detalhes</p>

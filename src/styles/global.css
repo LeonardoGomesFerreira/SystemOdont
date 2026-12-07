@@ -80,6 +80,18 @@
   }
 }
 
+/* Rolagem com barra fina e discreta, nas cores do tema.
+   Quem usa notebook (touchpad) vê que tem mais conteúdo e pode arrastar a barra. */
+@utility barra-fina {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-texto) 30%, transparent) transparent;
+
+  &:hover {
+    scrollbar-color: color-mix(in srgb, var(--color-texto) 50%, transparent) transparent;
+  }
+}
+
+
 /* Ângulo animável (usado na borda giratória do cartão de login) */
 @property --angulo {
   syntax: "<angle>";

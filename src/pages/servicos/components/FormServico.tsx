@@ -190,7 +190,7 @@ export function FormServico({ aberto, servico, duplicando = false, categoriasEmU
                 </div>
 
                 <form onSubmit={handleSubmit(salvar)} noValidate className="relative flex min-h-0 flex-1 flex-col">
-                  <div className="sem-barra flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                  <div className="barra-fina flex-1 space-y-4 overflow-y-auto px-6 py-5">
                     <Campo
                       rotulo="Nome do procedimento"
                       icone={Stethoscope}
@@ -244,7 +244,7 @@ export function FormServico({ aberto, servico, duplicando = false, categoriasEmU
                                 <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold tracking-widest text-texto-apagado uppercase">
                                   Clique para usar
                                 </p>
-                                <div className="sem-barra max-h-64 overflow-y-auto">
+                                <div className="barra-fina max-h-64 overflow-y-auto">
                                   {jaUsadas.map((usada) => (
                                     <button
                                       key={usada}

@@ -1,27 +1,88 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Building2, DatabaseBackup, Headphones, Info, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Building2, DatabaseBackup, Headphones, Info, Palette, ShieldCheck, Users, UserRound, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { usePerfil } from "@/stores/perfil.store";
 import { cn } from "@/utils/classes";
+import { ehAdministrador } from "@/services/consultorio.service";
+import { useAuthStore } from "@/stores/auth.store";
 import { AbaAparencia } from "./components/AbaAparencia";
 import { AbaClinica } from "./components/AbaClinica";
 import { AbaConta } from "./components/AbaConta";
 import { AbaDados } from "./components/AbaDados";
+import { AbaEquipe } from "./components/AbaEquipe";
 import { AbaPerfil } from "./components/AbaPerfil";
 import { AbaSobre, carregarVersao } from "./components/AbaSobre";
 import { AbaSuporte } from "./components/AbaSuporte";
 
 const SUAVE = [0.22, 1, 0.36, 1] as const;
 
-type Aba = "perfil" | "clinica" | "aparencia" | "conta" | "dados" | "suporte" | "sobre";
+/**
+ * Deixa o menu das seções PARADO na tela (computador): ele gruda onde nasce,
+ * então não sobe nem desce quando a página rola ou quando uma aba mais
+ * curta/longa entra. Em janela baixa ele gruda um pouco mais para cima, para
+ * caber inteiro (sem barra de rolagem).
+ */
+function useMenuFixo(menu: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const elemento = menu.current;
+    const linha = elemento?.parentElement;
+    const area = elemento?.closest("main");
+    if (!elemento || !linha || !area) return;
+    const telaGrande = window.matchMedia("(min-width: 1024px)");
 
-const ABAS: { id: Aba; rotulo: string; detalhe: string; icone: LucideIcon }[] = [
+    const limpar = () => {
+      elemento.style.top = "";
+      elemento.style.maxHeight = "";
+      elemento.style.scrollbarWidth = "";
+      linha.style.minHeight = "";
+    };
+
+    const medir = () => {
+      if (!telaGrande.matches) return limpar();
+      const caixaLinha = linha.getBoundingClientRect();
+      // Onde o menu nasce dentro da área que rola (sem contar a rolagem)
+      const natural = Math.max(0, Math.round(caixaLinha.top - area.getBoundingClientRect().top + area.scrollTop));
+      // Espaço que sobra embaixo da linha (margens da página)
+      const pagina = area.firstElementChild?.getBoundingClientRect();
+      const embaixo = pagina ? Math.max(0, Math.round(pagina.bottom - caixaLinha.bottom)) : 0;
+      const alturaMenu = elemento.scrollHeight;
+      // Gruda onde nasce; se não couber, sobe o necessário (no mínimo 12px do topo)
+      const topo = Math.max(12, Math.min(natural, area.clientHeight - alturaMenu - embaixo));
+      const livre = area.clientHeight - topo - embaixo;
+      elemento.style.top = `${topo}px`;
+      // Janela baixa demais até para isso: o menu rola com a roda do mouse, sem barra
+      elemento.style.maxHeight = alturaMenu > livre ? `${Math.max(200, livre)}px` : "";
+      elemento.style.scrollbarWidth = "none";
+      // A linha ocupa pelo menos a tela: assim, com uma aba curta, a página não
+      // rola "um pouquinho" e arrasta o menu junto
+      linha.style.minHeight = `${Math.max(alturaMenu, livre)}px`;
+    };
+
+    medir();
+    const depoisDaAnimacao = window.setTimeout(medir, 320); // a página entra deslizando 10px
+    const observador = new ResizeObserver(medir);
+    observador.observe(area);
+    telaGrande.addEventListener("change", medir);
+    return () => {
+      window.clearTimeout(depoisDaAnimacao);
+      observador.disconnect();
+      telaGrande.removeEventListener("change", medir);
+      limpar();
+    };
+  }, [menu]);
+}
+
+type Aba = "perfil" | "clinica" | "equipe" | "aparencia" | "conta" | "dados" | "suporte" | "sobre";
+
+/** soAdministrador: só o dono e os administradores veem a aba. */
+const ABAS: { id: Aba; rotulo: string; detalhe: string; icone: LucideIcon; soAdministrador?: boolean }[] = [
   { id: "perfil", rotulo: "Meu perfil", detalhe: "Nome, foto e CRO", icone: UserRound },
-  { id: "clinica", rotulo: "Clínica", detalhe: "Logo, contato e endereço", icone: Building2 },
+  { id: "clinica", rotulo: "Clínica", detalhe: "Logo, contato e endereço", icone: Building2, soAdministrador: true },
+  { id: "equipe", rotulo: "Equipe", detalhe: "Funcionários e administradores", icone: Users, soAdministrador: true },
   { id: "aparencia", rotulo: "Aparência", detalhe: "Tema claro, escuro ou automático", icone: Palette },
   { id: "conta", rotulo: "Conta e segurança", detalhe: "E-mail, senha e sair", icone: ShieldCheck },
-  { id: "dados", rotulo: "Dados e cópia", detalhe: "Backup e planilhas", icone: DatabaseBackup },
+  { id: "dados", rotulo: "Dados e cópia", detalhe: "Backup e planilhas", icone: DatabaseBackup, soAdministrador: true },
   { id: "suporte", rotulo: "Suporte", detalhe: "Fale com a gente", icone: Headphones },
   { id: "sobre", rotulo: "Sobre", detalhe: "Versão e recursos", icone: Info },
 ];
@@ -30,8 +91,12 @@ const ABAS: { id: Aba; rotulo: string; detalhe: string; icone: LucideIcon }[] = 
 export function ConfiguracoesPage() {
   const [parametros, setParametros] = useSearchParams();
   const pedida = parametros.get("aba");
-  const aba: Aba = ABAS.some((item) => item.id === pedida) ? (pedida as Aba) : "perfil";
+  const administrador = ehAdministrador(useAuthStore((estado) => estado.consultorio?.papel));
+  const abas = ABAS.filter((item) => administrador || !item.soAdministrador);
+  const aba: Aba = abas.some((item) => item.id === pedida) ? (pedida as Aba) : "perfil";
   const clinicaSemNome = usePerfil((estado) => !estado.carregando && !estado.clinica);
+  const menu = useRef<HTMLElement>(null);
+  useMenuFixo(menu);
 
   useEffect(() => {
     void carregarVersao();
@@ -50,8 +115,8 @@ export function ConfiguracoesPage() {
 
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         {/* Menu das seções */}
-        <nav aria-label="Seções" className="sem-barra -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:sticky lg:top-4 lg:mx-0 lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
-          {ABAS.map(({ id, rotulo, detalhe, icone: Icone }) => {
+        <nav ref={menu} aria-label="Seções" className="barra-fina -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:sticky lg:top-4 lg:z-10 lg:mx-0 lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:px-0 lg:pb-0">
+          {abas.map(({ id, rotulo, detalhe, icone: Icone }) => {
             const ativa = aba === id;
             const avisar = id === "clinica" && clinicaSemNome;
             return (
@@ -82,6 +147,7 @@ export function ConfiguracoesPage() {
             <motion.div key={aba} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: SUAVE }}>
               {aba === "perfil" && <AbaPerfil />}
               {aba === "clinica" && <AbaClinica />}
+              {aba === "equipe" && <AbaEquipe />}
               {aba === "aparencia" && <AbaAparencia />}
               {aba === "conta" && <AbaConta />}
               {aba === "dados" && <AbaDados />}

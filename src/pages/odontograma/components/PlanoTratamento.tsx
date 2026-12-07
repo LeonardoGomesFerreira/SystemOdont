@@ -132,7 +132,7 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
               {lista.length} {lista.length === 1 ? "item" : "itens"}
             </span>
           </div>
-          <ul className="sem-barra flex-1 divide-y divide-borda overflow-y-auto">
+          <ul className="barra-fina flex-1 divide-y divide-borda overflow-y-auto">
             <AnimatePresence initial={false}>
               {lista.map((marcacao) => {
                 const condicao = CONDICAO_POR_ID.get(marcacao.condicao)!;

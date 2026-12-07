@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// =====================================================================
+// Regras de segurança do Firestore — SystemOdont (com equipe)
+//
+// CADA CONSULTÓRIO TEM O SEU PRÓPRIO ESPAÇO:
+//
+//   consultorios/{id}                       -> dados da clínica (nome, logo, endereço)
+//   consultorios/{id}/membros/{idPessoa}    -> quem faz parte e o papel
+//   consultorios/{id}/pacientes/...         -> pacientes, agenda, orçamentos...
+//   consultorios/{id}/lancamentos/...       -> financeiro (SÓ dono e administradores)
+//   usuarios/{idPessoa}                     -> perfil pessoal (nome, foto, CRO)
+//
+// O id do consultório é o id da conta do DONO.
+// Papéis:  dono  -> tudo, e é o único que promove administradores
+//          adm   -> tudo (cria e gerencia funcionários)
+//          funcionario -> tudo, menos financeiro e administração da equipe
+// Membro bloqueado (ativo = false) ou removido não entra em nada.
+// Qualquer outro caminho do banco fica FECHADO para todo mundo.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function estaLogado() {
+      return request.auth != null;
+    }
+
+    // A pessoa logada é esta?
+    function ehEu(idPessoa) {
+      return estaLogado() && request.auth.uid == idPessoa;
+    }
+
+    // Confirmou a identidade há pouco (senha ou Google/Facebook nos últimos 10 minutos)?
+    function confirmouAgora() {
+      return request.time < timestamp.value(request.auth.token.auth_time * 1000) + duration.value(10, 'm');
+    }
+
+    function caminhoDoMembro(consultorio) {
+      return /databases/$(database)/documents/consultorios/$(consultorio)/membros/$(request.auth.uid);
+    }
+
+    // Faz parte da equipe deste consultório (e não está bloqueado)?
+    function ehMembro(consultorio) {
+      return estaLogado()
+          && exists(caminhoDoMembro(consultorio))
+          && get(caminhoDoMembro(consultorio)).data.ativo != false;
+    }
+
+    // Dono ou administrador deste consultório?
+    function ehAdm(consultorio) {
+      return ehMembro(consultorio) && get(caminhoDoMembro(consultorio)).data.papel in ['dono', 'adm'];
+    }
+
+    // É o dono? (o id do consultório é o id da conta do dono)
+    function ehDono(consultorio) {
+      return ehEu(consultorio) && ehMembro(consultorio);
+    }
+
+    // ---------- Perfil pessoal ----------
+    match /usuarios/{idPessoa} {
+      allow read: if ehEu(idPessoa);
+
+      // Criar o perfil: precisa ter nome e a data de criação do servidor.
+      allow create: if ehEu(idPessoa)
+                    && request.resource.data.nome is string
+                    && request.resource.data.criadoEm == request.time;
+
+      // Editar o perfil: não pode mudar a data de criação.
+      allow update: if ehEu(idPessoa)
+                    && request.resource.data.criadoEm == resource.data.criadoEm;
+
+      // Excluir a conta: só a própria pessoa, logo depois de confirmar a identidade.
+      allow delete: if ehEu(idPessoa) && confirmouAgora();
+
+      // Dados de ANTES da equipe (usuarios/{id}/pacientes...). Ficam para:
+      // - a cópia automática para o consultório na 1ª vez que entra
+      // - quem ainda está numa versão antiga do app
+      // - a limpeza quando a conta é excluída
+      match /{colecao}/{resto=**} {
+        allow read, write: if ehEu(idPessoa);
+      }
+    }
+
+    // ---------- Consultório ----------
+    match /consultorios/{consultorio} {
+      // O dono pode ler o dele mesmo antes de virar membro (montagem na 1ª vez).
+      allow read: if ehMembro(consultorio) || ehEu(consultorio);
+
+      // Só o próprio dono cria o consultório dele.
+      allow create: if ehEu(consultorio) && request.resource.data.donoId == consultorio;
+
+      // Dados da clínica: dono e administradores. O dono nunca muda.
+      allow update: if ehAdm(consultorio) && request.resource.data.donoId == resource.data.donoId;
+
+      // Excluir o consultório inteiro: só o dono, logo depois de confirmar a identidade.
+      allow delete: if ehDono(consultorio) && confirmouAgora();
+
+      // ---------- Equipe ----------
+      match /membros/{idPessoa} {
+        // A equipe vê a equipe; cada um sempre consegue ler o próprio cadastro
+        // (é assim que o app descobre se foi removido ou bloqueado).
+        allow read: if ehMembro(consultorio) || ehEu(idPessoa);
+
+        // Entrar na equipe:
+        // - o dono se registra no próprio consultório (1ª vez)
+        // - administradores cadastram funcionários
+        // - só o dono cadastra outro administrador
+        allow create: if (ehEu(consultorio) && idPessoa == consultorio && request.resource.data.papel == 'dono')
+                      || (ehAdm(consultorio) && idPessoa != consultorio && request.resource.data.papel == 'funcionario')
+                      || (ehDono(consultorio) && idPessoa != consultorio && request.resource.data.papel == 'adm');
+
+        // Mudar papel, bloquear, editar nome:
+        // - ninguém mexe no cadastro do dono (só ele mesmo, e continua dono)
+        // - administrador só mexe em funcionário e não promove ninguém
+        // - o dono mexe em todos e é o único que promove/rebaixa administradores
+        allow update: if (ehDono(consultorio) && idPessoa == consultorio && request.resource.data.papel == 'dono')
+                      || (ehAdm(consultorio) && idPessoa != consultorio
+                          && (resource.data.papel == 'funcionario' || ehDono(consultorio))
+                          && (request.resource.data.papel == 'funcionario' || (ehDono(consultorio) && request.resource.data.papel == 'adm')));
+
+        // Remover da equipe: administrador remove funcionário; o dono remove qualquer um
+        // (e só remove a si mesmo ao excluir o consultório inteiro).
+        allow delete: if (ehAdm(consultorio) && idPessoa != consultorio
+                          && (resource.data.papel == 'funcionario' || ehDono(consultorio)))
+                      || (ehDono(consultorio) && idPessoa == consultorio && confirmouAgora());
+      }
+
+      // ---------- Financeiro: só dono e administradores ----------
+      match /lancamentos/{resto=**} {
+        allow read, write: if ehAdm(consultorio);
+      }
+
+      // ---------- Todo o resto: a equipe inteira ----------
+      // pacientes, agenda, anamnese, prontuário, orçamentos, documentos,
+      // serviços, conversas e mensagens, integrações...
+      match /{colecao}/{resto=**} {
+        allow read, write: if ehMembro(consultorio) && !(colecao in ['membros', 'lancamentos']);
+      }
+    }
+
+    // Qualquer outro lugar do banco: ninguém entra.
+    match /{qualquerCoisa=**} {
+      allow read, write: if false;
+    }
+  }
+}

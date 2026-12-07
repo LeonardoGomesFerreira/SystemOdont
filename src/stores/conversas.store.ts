@@ -32,7 +32,7 @@ function acompanhar(uid: string | null) {
   if (!uid) return;
 
   pararConversas = onSnapshot(
-    collection(db, "usuarios", uid, "conversas"),
+    collection(db, "consultorios", uid, "conversas"),
     (instantaneo) => {
       const lista = instantaneo.docs.map((documento) => lerConversa(documento.id, documento.data({ serverTimestamps: "estimate" })));
       lista.sort((a, b) => (b.atualizadaEm?.getTime() ?? 0) - (a.atualizadaEm?.getTime() ?? 0));
@@ -45,18 +45,18 @@ function acompanhar(uid: string | null) {
   );
 
   pararIntegracao = onSnapshot(
-    doc(db, "usuarios", uid, "integracoes", "whatsapp"),
+    doc(db, "consultorios", uid, "integracoes", "whatsapp"),
     (documento) => useConversas.setState({ integracao: lerIntegracao(documento.data()) }),
     () => useConversas.setState({ integracao: SEM_INTEGRACAO }),
   );
 }
 
 useAuthStore.subscribe((estado) => {
-  const uid = estado.usuario?.uid ?? null;
+  const uid = estado.consultorio?.id ?? null;
   if (uid === uidAtual) return;
   uidAtual = uid;
   acompanhar(uid);
 });
 
-uidAtual = useAuthStore.getState().usuario?.uid ?? null;
+uidAtual = useAuthStore.getState().consultorio?.id ?? null;
 if (uidAtual) acompanhar(uidAtual);

@@ -191,7 +191,7 @@ export function SeletorPaciente({ pacientes, valor, aoEscolher, erro, travado = 
                   </Link>
                 </div>
               ) : (
-                <ul className="sem-barra max-h-72 overflow-y-auto p-1.5" role="listbox">
+                <ul className="barra-fina max-h-72 overflow-y-auto p-1.5" role="listbox">
                   {resultados.map((paciente, indice) => {
                     const idade = calcularIdade(paciente.nascimento);
                     return (

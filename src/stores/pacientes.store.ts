@@ -7,7 +7,7 @@ import { useAuthStore } from "@/stores/auth.store";
 /**
  * Resumo dos pacientes para o painel (sexo, faixa etária e situação).
  *
- * Lê usuarios/{id}/pacientes em tempo real: quando a tela de cadastro
+ * Lê consultorios/{id}/pacientes em tempo real: quando a tela de cadastro
  * de pacientes existir, cadastrou/editou/excluiu → o gráfico muda na hora.
  *
  * Campos esperados em cada paciente:
@@ -81,7 +81,7 @@ function acompanhar(uid: string | null) {
   if (!uid) return;
 
   pararDeOuvir = onSnapshot(
-    collection(db, "usuarios", uid, "pacientes"),
+    collection(db, "consultorios", uid, "pacientes"),
     (instantaneo) => {
       const resumo: ResumoPacientes = {
         carregando: false,
@@ -126,12 +126,12 @@ function acompanhar(uid: string | null) {
 }
 
 useAuthStore.subscribe((estado) => {
-  const uid = estado.usuario?.uid ?? null;
+  const uid = estado.consultorio?.id ?? null;
   if (uid === uidAtual) return;
   uidAtual = uid;
   acompanhar(uid);
 });
 
 // Se alguém já estiver logado quando este arquivo carregar, começa já.
-uidAtual = useAuthStore.getState().usuario?.uid ?? null;
+uidAtual = useAuthStore.getState().consultorio?.id ?? null;
 if (uidAtual) acompanhar(uidAtual);

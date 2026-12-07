@@ -306,7 +306,7 @@ export function FormAgendamento({
                 </div>
 
                 <form onSubmit={aoEnviar} noValidate className="relative flex min-h-0 flex-1 flex-col">
-                  <div className="sem-barra min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                  <div className="barra-fina min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
                     {/* 1. Paciente */}
                     <SeletorPaciente
                       pacientes={pacientes}

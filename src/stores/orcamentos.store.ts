@@ -25,7 +25,7 @@ function acompanhar(uid: string | null) {
   if (!uid) return;
 
   pararDeOuvir = onSnapshot(
-    collection(db, "usuarios", uid, "orcamentos"),
+    collection(db, "consultorios", uid, "orcamentos"),
     (instantaneo) => {
       const orcamentos = instantaneo.docs.map((documento) => lerOrcamento(documento.id, documento.data({ serverTimestamps: "estimate" })));
       orcamentos.sort((a, b) => (b.criadoEm?.getTime() ?? Date.now()) - (a.criadoEm?.getTime() ?? Date.now()));
@@ -39,12 +39,12 @@ function acompanhar(uid: string | null) {
 }
 
 useAuthStore.subscribe((estado) => {
-  const uid = estado.usuario?.uid ?? null;
+  const uid = estado.consultorio?.id ?? null;
   if (uid === uidAtual) return;
   uidAtual = uid;
   acompanhar(uid);
 });
 
 // Se alguém já estiver logado quando este arquivo carregar, começa já.
-uidAtual = useAuthStore.getState().usuario?.uid ?? null;
+uidAtual = useAuthStore.getState().consultorio?.id ?? null;
 if (uidAtual) acompanhar(uidAtual);
