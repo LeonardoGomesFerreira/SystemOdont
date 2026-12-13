@@ -153,8 +153,9 @@ const DENSIDADES: Record<Densidade, MedidasDensidade> = {
     tituloMarca: "text-[15px]",
     rotuloMenu: "pt-2.5",
     nav: "py-2",
-    lista: "space-y-0",
-    item: "py-1",
+    // Itens um pouco mais altos quando a janela permite (acima de 620px de altura)
+    lista: "space-y-0 [@media(min-height:620px)]:space-y-px",
+    item: "py-1 [@media(min-height:620px)]:py-[5px]",
     icone: "size-8",
     iconeFechado: "size-9",
     svg: "size-4",
