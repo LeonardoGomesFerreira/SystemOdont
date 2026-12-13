@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { create } from "zustand";
 
 /**
@@ -29,7 +30,6 @@ function ficaEscuro(tema: Tema): boolean {
 /** Barra de título do Windows acompanha (no app desktop). */
 async function avisarJanela(escuro: boolean) {
   try {
-    const { isTauri } = await import("@tauri-apps/api/core");
     if (!isTauri()) return;
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow().setTheme(escuro ? "dark" : "light");

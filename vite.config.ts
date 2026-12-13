@@ -7,6 +7,21 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: {
+    // Bibliotecas grandes em arquivos próprios: o navegador guarda e não baixa de novo a cada versão
+    chunkSizeWarningLimit: 800,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "firebase", test: /node_modules[\\/](firebase|@firebase)[\\/]/, priority: 30 },
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/, priority: 20 },
+            { name: "interface", test: /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils|radix-ui|@radix-ui|lucide-react|sonner)[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
   plugins: [react(), tailwindcss()],
 
   resolve: {

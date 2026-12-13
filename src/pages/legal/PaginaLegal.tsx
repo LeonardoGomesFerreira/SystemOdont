@@ -2,16 +2,7 @@ import { motion } from "motion/react";
 import { ArrowLeft, FileText, ShieldCheck } from "lucide-react";
 import { IMAGENS } from "@/constants/imagens";
 import { POLITICA_PRIVACIDADE, TERMOS_DE_USO, VERSAO_TERMOS_SISTEMA } from "@/constants/lgpd";
-
-export type TipoPaginaLegal = "privacidade" | "termos";
-
-/** Endereço → página legal (ou null se não for uma). */
-export function paginaLegalDoEndereco(caminho: string): TipoPaginaLegal | null {
-  const limpo = caminho.replace(/\/+$/, "");
-  if (limpo === "/privacidade") return "privacidade";
-  if (limpo === "/termos") return "termos";
-  return null;
-}
+import type { TipoPaginaLegal } from "./enderecos";
 
 function voltar() {
   if (window.history.length > 1) window.history.back();

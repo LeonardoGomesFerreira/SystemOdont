@@ -7,6 +7,7 @@
  *
  * Fluxo:  procurar → "disponivel" → baixar (com progresso) → "pronto" → reiniciar
  */
+import { getVersion } from "@tauri-apps/api/app";
 import { create } from "zustand";
 import { ehDesktop } from "@/utils/plataforma";
 
@@ -64,7 +65,7 @@ export const useAtualizacao = create<EstadoAtualizacao>((set, get) => ({
     }
     set({ situacao: "procurando", erro: "" });
     try {
-      const [{ check }, { getVersion }] = await Promise.all([import("@tauri-apps/plugin-updater"), import("@tauri-apps/api/app")]);
+      const { check } = await import("@tauri-apps/plugin-updater");
       const versaoAtual = await getVersion().catch(() => "");
       atualizacao = await check({ timeout: 20_000 });
       if (!atualizacao) {

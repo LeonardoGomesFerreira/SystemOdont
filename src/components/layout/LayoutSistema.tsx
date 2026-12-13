@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigation } from "react-router";
+import { preCarregar } from "@/rotas/paginas";
 import { Dialog, DropdownMenu, HoverCard, Popover, Tooltip } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import { notificar } from "@/utils/notificar";
@@ -351,7 +352,14 @@ function ItemLateral({ item, recolhido, densidade, filho = false }: Propriedades
 
   return (
     <DicaLateral titulo={rotulo} detalhe={detalhe} ativa={recolhido}>
-      <NavLink to={rota} end aria-label={recolhido ? rotulo : undefined} className="block rounded-2xl">
+      <NavLink
+        to={rota}
+        end
+        aria-label={recolhido ? rotulo : undefined}
+        className="block rounded-2xl"
+        onPointerEnter={() => preCarregar(rota)}
+        onFocus={() => preCarregar(rota)}
+      >
         {({ isActive }) => (
           <span
             className={cn(
@@ -428,7 +436,7 @@ function ItensPacientes() {
     <>
       <p className="px-2.5 py-2 text-[10px] font-bold tracking-widest text-texto-apagado uppercase">Pacientes</p>
       {MENU_PACIENTES.map(({ rota, rotulo, icone: Icone, detalhe }) => (
-        <NavLink key={rota} to={rota} end className="block rounded-xl">
+        <NavLink key={rota} to={rota} end className="block rounded-xl" onPointerEnter={() => preCarregar(rota)} onFocus={() => preCarregar(rota)}>
           {({ isActive }) => (
             <span
               className={cn(
@@ -982,6 +990,33 @@ function AvisoDeMensagens({ rotaAtual }: { rotaAtual: string }) {
 }
 
 /** Casca do sistema: menu lateral, barra de cima e a tela da vez. */
+/** Barrinha fina embaixo do topo enquanto uma tela está sendo aberta. */
+function BarraAbrindoTela() {
+  const abrindo = useNavigation().state === "loading";
+  return (
+    <AnimatePresence>
+      {abrindo && (
+        <motion.span
+          key="abrindo"
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.25 } }}
+          transition={{ delay: 0.12 }}
+          className="pointer-events-none absolute inset-x-0 -bottom-px z-10 h-0.5 overflow-hidden"
+        >
+          <motion.span
+            className="absolute inset-y-0 w-1/3 rounded-full bg-linear-to-r from-transparent via-ouro to-transparent"
+            initial={{ left: "-33%" }}
+            animate={{ left: "100%" }}
+            transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+          />
+        </motion.span>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export function LayoutSistema() {
   const localizacao = useLocation();
   const areaPrincipal = useRef<HTMLElement>(null);
@@ -1165,6 +1200,8 @@ export function LayoutSistema() {
             medidas.faixa,
           )}
         >
+          {/* Abrindo uma tela que ainda não foi baixada: barrinha correndo embaixo do topo */}
+          <BarraAbrindoTela />
           {estreito && (
             <button
               type="button"
