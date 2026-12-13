@@ -32,6 +32,7 @@ import {
 import { auth, db } from "@/services/firebase/conexao";
 import { meuConsultorio, minhaColecao } from "@/services/firebase/dados";
 import { useAuthStore } from "@/stores/auth.store";
+import { registrarAcesso } from "@/services/auditoria.service";
 import { criarZip, lerZip } from "@/utils/zip";
 
 /* ------------------------------------------------------------------ */
@@ -49,6 +50,7 @@ export const COLECOES_BACKUP = [
   { id: "lancamentos", rotulo: "Financeiro" },
   { id: "servicos", rotulo: "Serviços" },
   { id: "conversas", rotulo: "Conversas do chat" },
+  { id: "consentimentos", rotulo: "Termos LGPD" },
 ] as const;
 
 export type IdColecaoBackup = (typeof COLECOES_BACKUP)[number]["id"];
@@ -468,6 +470,7 @@ export async function fazerBackup(aoAvancar?: (progresso: ProgressoBackup) => vo
   const backup = await lerConsultorioInteiro(aoAvancar);
   const { arquivo, nome } = await montarZip(backup);
   baixarBlob(nome, arquivo);
+  registrarAcesso({ acao: "backup", area: "Backup do consultório", detalhe: `${automatico ? "Automático" : "Manual"} · ${totalDeRegistros(backup)} registros` });
   await anotarBackup(automatico).catch(() => undefined);
   return backup;
 }
@@ -689,6 +692,7 @@ export async function restaurarBackup(aberto: BackupAberto, opcoes: OpcoesRestau
     }
   }
   aoAvancar?.({ feitas: total, total, rotulo: "Pronto" });
+  registrarAcesso({ acao: "restaurou", area: "Backup do consultório", detalhe: `${opcoes.substituir ? "Deixou igual ao backup" : "Juntou"} · ${resultado.gravados} registros · backup de ${backup.geradoEm.slice(0, 10)}` });
   return resultado;
 }
 

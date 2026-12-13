@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarClock, ClipboardList, HeartPulse, LayoutDashboard, MessageCircle, Repeat, Stethoscope, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { IconeDente } from "@/components/ui/IconeDente";
+import { registrarAbertura } from "@/services/auditoria.service";
 import { alertasDe } from "@/constants/anamnese";
 import { letraDaFace } from "@/constants/odontograma";
 import { SeletorPaciente } from "@/pages/agenda/components/SeletorPaciente";
@@ -50,6 +51,10 @@ export function ProntuarioPage() {
 
   const pacienteId = parametros.get("paciente");
   const paciente = pacientes.find((item) => item.id === pacienteId) ?? null;
+  // LGPD: fica registrado quem abriu o prontuário
+  useEffect(() => {
+    if (paciente) registrarAbertura("Prontuário", paciente.id, paciente.nome);
+  }, [paciente?.id, paciente?.nome]); // eslint-disable-line react-hooks/exhaustive-deps
   const abaUrl = parametros.get("aba");
   const aba: AbaProntuario = ehAba(abaUrl) ? abaUrl : "resumo";
 

@@ -9,6 +9,7 @@ rules_version = '2';
 //   consultorios/{id}/membros/{idPessoa}    -> quem faz parte e o papel
 //   consultorios/{id}/pacientes/...         -> pacientes, agenda, orçamentos...
 //   consultorios/{id}/lancamentos/...       -> financeiro (SÓ dono e administradores)
+//   consultorios/{id}/auditoria/...         -> registro de acessos da LGPD (só anexar)
 //   usuarios/{idPessoa}                     -> perfil pessoal (nome, foto, CRO)
 //
 // O id do consultório é o id da conta do DONO.
@@ -130,11 +131,24 @@ service cloud.firestore {
         allow read, write: if ehAdm(consultorio);
       }
 
+      // ---------- Registro de acessos (LGPD) ----------
+      // - qualquer pessoa da equipe registra, mas só em nome dela e com a hora do servidor
+      // - só dono e administradores leem
+      // - ninguém altera; só o dono apaga, e só ao excluir o consultório inteiro
+      match /auditoria/{registro} {
+        allow create: if ehMembro(consultorio)
+                      && request.resource.data.uid == request.auth.uid
+                      && request.resource.data.em == request.time;
+        allow read: if ehAdm(consultorio);
+        allow update: if false;
+        allow delete: if ehDono(consultorio) && confirmouAgora();
+      }
+
       // ---------- Todo o resto: a equipe inteira ----------
       // pacientes, agenda, anamnese, prontuário, orçamentos, documentos,
-      // serviços, conversas e mensagens, integrações...
+      // serviços, conversas e mensagens, integrações, termos LGPD (consentimentos)...
       match /{colecao}/{resto=**} {
-        allow read, write: if ehMembro(consultorio) && !(colecao in ['membros', 'lancamentos']);
+        allow read, write: if ehMembro(consultorio) && !(colecao in ['membros', 'lancamentos', 'auditoria']);
       }
     }
 

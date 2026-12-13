@@ -32,6 +32,8 @@ import {
 import { IMAGENS } from "@/constants/imagens";
 import { useMenuCompacto } from "@/hooks/useMenuCompacto";
 import { BackupAutomatico } from "@/components/layout/BackupAutomatico";
+import { AceiteTermos } from "@/components/layout/AceiteTermos";
+import { iniciarRegistroDeAcessos } from "@/services/auditoria.service";
 import { AvisoAtualizacao, BotaoAtualizacao, CentroAtualizacao } from "@/components/layout/Atualizacao";
 import { sair } from "@/services/auth.service";
 import { ehAdministrador, NOME_PAPEL } from "@/services/consultorio.service";
@@ -984,6 +986,9 @@ export function LayoutSistema() {
   const localizacao = useLocation();
   const areaPrincipal = useRef<HTMLElement>(null);
 
+  // LGPD: registra sozinho quem altera dados de pacientes
+  useEffect(() => iniciarRegistroDeAcessos(), []);
+
   // Trocou de tela: volta para o topo (senão abre no meio, onde a outra tela estava)
   useEffect(() => {
     areaPrincipal.current?.scrollTo({ top: 0 });
@@ -1215,6 +1220,7 @@ export function LayoutSistema() {
         <AvisoDeMensagens rotaAtual={localizacao.pathname} />
         <BackupAutomatico />
         <AvisoAtualizacao />
+        <AceiteTermos />
       </div>
 
       <DialogoSaida

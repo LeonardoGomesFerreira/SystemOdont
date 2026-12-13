@@ -82,18 +82,48 @@ function semTravar<T>(escrita: Promise<T>, padrao: T): Promise<T> {
   });
 }
 
+/* ---------- Quem quer saber das gravações (ex.: registro de acessos da LGPD) ---------- */
+
+export type TipoGravacao = "salvou" | "editou" | "apagou";
+type Observador = (caminho: string, tipo: TipoGravacao, dados: unknown) => void;
+const observadores = new Set<Observador>();
+
+/** Avisa a cada gravação feita pelo sistema. Devolve a função para parar. */
+export function aoGravar(observador: Observador): () => void {
+  observadores.add(observador);
+  return () => observadores.delete(observador);
+}
+
+function avisar(referencia: unknown, tipo: TipoGravacao, dados?: unknown) {
+  const caminho = (referencia as { path?: unknown } | null)?.path;
+  if (typeof caminho !== "string") return;
+  for (const observador of observadores) {
+    try {
+      observador(caminho, tipo, dados);
+    } catch {
+      /* quem observa nunca atrapalha a gravação */
+    }
+  }
+}
+
 /* ---------- As mesmas funções do Firestore ---------- */
 
 type Qualquer = (...argumentos: unknown[]) => Promise<void>;
 
-export const setDoc: typeof setDocFirestore = ((...argumentos: unknown[]) =>
-  semTravar((setDocFirestore as unknown as Qualquer)(...argumentos), undefined)) as typeof setDocFirestore;
+export const setDoc: typeof setDocFirestore = ((...argumentos: unknown[]) => {
+  avisar(argumentos[0], "salvou", argumentos[1]);
+  return semTravar((setDocFirestore as unknown as Qualquer)(...argumentos), undefined);
+}) as typeof setDocFirestore;
 
-export const updateDoc: typeof updateDocFirestore = ((...argumentos: unknown[]) =>
-  semTravar((updateDocFirestore as unknown as Qualquer)(...argumentos), undefined)) as typeof updateDocFirestore;
+export const updateDoc: typeof updateDocFirestore = ((...argumentos: unknown[]) => {
+  avisar(argumentos[0], "editou", argumentos[1]);
+  return semTravar((updateDocFirestore as unknown as Qualquer)(...argumentos), undefined);
+}) as typeof updateDocFirestore;
 
-export const deleteDoc: typeof deleteDocFirestore = ((...argumentos: unknown[]) =>
-  semTravar((deleteDocFirestore as unknown as Qualquer)(...argumentos), undefined)) as typeof deleteDocFirestore;
+export const deleteDoc: typeof deleteDocFirestore = ((...argumentos: unknown[]) => {
+  avisar(argumentos[0], "apagou");
+  return semTravar((deleteDocFirestore as unknown as Qualquer)(...argumentos), undefined);
+}) as typeof deleteDocFirestore;
 
 /** Igual ao addDoc, mas o id é criado no computador (funciona sem internet). */
 export function addDoc<AppModelType, DbModelType extends DocumentData>(
@@ -101,6 +131,7 @@ export function addDoc<AppModelType, DbModelType extends DocumentData>(
   dados: WithFieldValue<AppModelType>,
 ): Promise<DocumentReference<AppModelType, DbModelType>> {
   const novo = doc(referencia);
+  avisar(novo, "salvou", dados);
   return semTravar(setDocFirestore(novo, dados), undefined).then(() => novo);
 }
 
@@ -108,6 +139,12 @@ export function addDoc<AppModelType, DbModelType extends DocumentData>(
 export function writeBatch(firestore: Firestore): WriteBatch {
   const lote = writeBatchFirestore(firestore);
   const commitOriginal = lote.commit.bind(lote);
+  const setOriginal = lote.set.bind(lote) as unknown as (...argumentos: unknown[]) => WriteBatch;
+  const updateOriginal = lote.update.bind(lote) as unknown as (...argumentos: unknown[]) => WriteBatch;
+  const deleteOriginal = lote.delete.bind(lote) as unknown as (...argumentos: unknown[]) => WriteBatch;
+  lote.set = ((...argumentos: unknown[]) => (avisar(argumentos[0], "salvou", argumentos[1]), setOriginal(...argumentos))) as WriteBatch["set"];
+  lote.update = ((...argumentos: unknown[]) => (avisar(argumentos[0], "editou", argumentos[1]), updateOriginal(...argumentos))) as WriteBatch["update"];
+  lote.delete = ((...argumentos: unknown[]) => (avisar(argumentos[0], "apagou"), deleteOriginal(...argumentos))) as WriteBatch["delete"];
   lote.commit = () => semTravar(commitOriginal(), undefined);
   return lote;
 }

@@ -43,6 +43,8 @@ export const DADOS_DA_CONTA = [
   { id: "servicos", rotulo: "Serviços", singular: "serviço", plural: "serviços" },
   { id: "conversas", rotulo: "Conversas do chat", singular: "conversa", plural: "conversas" },
   { id: "integracoes", rotulo: "Integrações (WhatsApp)", singular: "integração", plural: "integrações" },
+  { id: "consentimentos", rotulo: "Termos LGPD dos pacientes", singular: "termo", plural: "termos" },
+  { id: "auditoria", rotulo: "Registro de acessos", singular: "registro", plural: "registros" },
 ] as const;
 
 export type IdDado = (typeof DADOS_DA_CONTA)[number]["id"];

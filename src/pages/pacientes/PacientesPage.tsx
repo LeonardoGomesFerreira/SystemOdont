@@ -30,6 +30,7 @@ import { notificar, nomesResumidos } from "@/utils/notificar";
 import { plural } from "@/utils/texto";
 import { AvatarPaciente } from "./components/AvatarPaciente";
 import { FichaPaciente } from "./components/FichaPaciente";
+import { SeloLgpd } from "./components/SeloLgpd";
 import { FormPaciente } from "./components/FormPaciente";
 
 const SUAVE = [0.22, 1, 0.36, 1] as const;
@@ -506,8 +507,11 @@ export function PacientesPage() {
                         )}
                       </span>
                       <span className="min-w-0">
-                        <span className={cn("block truncate text-sm font-semibold transition-colors group-hover:text-ouro-claro", !paciente.ativo && "text-texto-suave")}>
-                          {paciente.nome}
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className={cn("truncate text-sm font-semibold transition-colors group-hover:text-ouro-claro", !paciente.ativo && "text-texto-suave")}>
+                            {paciente.nome}
+                          </span>
+                          <SeloLgpd pacienteId={paciente.id} />
                         </span>
                         <span className="flex items-center gap-1.5 truncate text-xs text-texto-apagado">
                           <SexoIcone className="size-3 shrink-0" />

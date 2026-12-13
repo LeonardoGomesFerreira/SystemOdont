@@ -88,6 +88,14 @@ export function AbaSobre() {
         <LinhaInfo icone={desktop ? Laptop : Cloud} rotulo="Onde está rodando" valor={desktop ? "App para computador (atualiza sozinho)" : "Navegador (sempre na versão mais nova)"} />
         <LinhaInfo icone={Cloud} rotulo="Seus dados" valor="Salvos na nuvem (Google Firebase), em tempo real" />
         <LinhaInfo icone={ShieldCheck} rotulo="Privacidade" valor="Cada conta só enxerga os próprios dados" />
+        <div className="flex flex-wrap gap-2 py-2">
+          <a href="/privacidade" className="rounded-lg border border-borda px-3 py-1.5 text-[12.5px] font-semibold text-texto-suave transition hover:border-borda-forte hover:text-texto">
+            Política de Privacidade
+          </a>
+          <a href="/termos" className="rounded-lg border border-borda px-3 py-1.5 text-[12.5px] font-semibold text-texto-suave transition hover:border-borda-forte hover:text-texto">
+            Termos de Uso
+          </a>
+        </div>
         {desktop && <ProcurarAtualizacoes />}
       </Secao>
 

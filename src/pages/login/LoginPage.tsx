@@ -102,7 +102,14 @@ export function LoginPage() {
             </motion.div>
 
             <p className="mt-[clamp(0.75rem,2.4dvh,1.5rem)] shrink-0 text-center text-xs text-texto-apagado">
-              © {new Date().getFullYear()} SystemOdont · Dados protegidos
+              © {new Date().getFullYear()} SystemOdont · Dados protegidos ·{" "}
+              <a href="/privacidade" className="underline-offset-2 transition hover:text-texto-suave hover:underline">
+                Privacidade
+              </a>{" "}
+              ·{" "}
+              <a href="/termos" className="underline-offset-2 transition hover:text-texto-suave hover:underline">
+                Termos de uso
+              </a>
             </p>
           </div>
         </section>

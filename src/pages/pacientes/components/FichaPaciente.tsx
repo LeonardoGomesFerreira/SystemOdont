@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -32,7 +32,9 @@ import { cn } from "@/utils/classes";
 import { tempoDesde } from "@/utils/relativo";
 import { abrirLink } from "@/utils/links";
 import { calcularIdade, fazAniversarioHoje } from "@/utils/tempo";
+import { registrarAbertura } from "@/services/auditoria.service";
 import { AvatarPaciente } from "./AvatarPaciente";
+import { BlocoLgpd } from "./BlocoLgpd";
 
 const SUAVE = [0.22, 1, 0.36, 1] as const;
 
@@ -93,6 +95,9 @@ function Conteudo({ paciente, aoEditar, aoAlternarSituacao, aoExcluir }: Omit<Fi
   const enderecoCompleto = [rua, endereco.complemento, endereco.bairro, [endereco.cidade, endereco.uf].filter(Boolean).join(" — ")]
     .filter(Boolean)
     .join(" · ");
+
+  // LGPD: fica registrado quem abriu a ficha (uma vez a cada poucos minutos)
+  useEffect(() => registrarAbertura("Ficha do paciente", paciente.id, paciente.nome), [paciente.id, paciente.nome]);
 
   function copiar(texto: string, rotulo: string) {
     void navigator.clipboard.writeText(texto).then(() => notificar.sucesso(`${rotulo} copiado`, { descricao: texto, icone: Copy, duracao: 2500 }));
@@ -182,6 +187,7 @@ function Conteudo({ paciente, aoEditar, aoAlternarSituacao, aoExcluir }: Omit<Fi
       {/* ---------- Informações ---------- */}
       <div className="barra-fina flex-1 space-y-3 overflow-y-auto px-6 py-5">
         <BlocoAnamnese paciente={paciente} />
+        <BlocoLgpd paciente={paciente} />
 
         <Bloco icone={IdCard} titulo="Documentos">
           <Info rotulo="CPF" valor={paciente.cpf} aoCopiar={paciente.cpf ? () => copiar(paciente.cpf, "CPF") : undefined} />
