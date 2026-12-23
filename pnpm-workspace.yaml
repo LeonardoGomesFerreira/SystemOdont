@@ -1,5 +1,8 @@
 allowBuilds:
   '@firebase/util': true
-  core-js: set this to true or false
+  core-js: true
   core-js-pure: true
   protobufjs: true
+permissions:
+  '@tanstack/react-table':
+    skills: [getting-started, migrate-v8-to-v9, table-state]

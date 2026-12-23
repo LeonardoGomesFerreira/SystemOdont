@@ -23,7 +23,9 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
+import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
 import { AvatarPaciente } from "@/pages/pacientes/components/AvatarPaciente";
 import {
   atualizarAgendamento,
@@ -36,6 +38,7 @@ import {
 } from "@/services/agendamentos.service";
 import { useAgendamentos } from "@/stores/agendamentos.store";
 import { usePacientes } from "@/stores/pacientes.store";
+import { usePerfil } from "@/stores/perfil.store";
 import { useServicos } from "@/stores/servicos.store";
 import { isoParaDataBr } from "@/utils/brasil";
 import { cn } from "@/utils/classes";
@@ -329,6 +332,15 @@ export function AgendaPage() {
 
   const nomeDoDia = dataAmigavel(dia);
 
+  /* ---------- PDF ---------- */
+  const perfil = usePerfil();
+  const listaPdf = selecionadosVisiveis.length > 0 ? selecionadosVisiveis : filtrados;
+  const recortePdf =
+    selecionadosVisiveis.length > 0
+      ? `${plural(selecionadosVisiveis.length, "consulta")} ${selecionadosVisiveis.length === 1 ? "marcada" : "marcadas"}`
+      : [PERIODOS.find((item) => item.valor === periodo)?.rotulo, statusFiltro && STATUS[statusFiltro].rotulo, busca.trim() && `busca "${busca.trim()}"`].filter(Boolean).join(" · ");
+  const doDiaValidas = agendamentosDoDia.filter((item) => item.status !== "cancelado").length;
+
   return (
     <div className="space-y-5 pb-20">
       {/* ---------- Cabeçalho ---------- */}
@@ -342,6 +354,27 @@ export function AgendaPage() {
           <h2 className="text-2xl font-bold tracking-tight">Agendamento</h2>
           <p className="mt-1 text-sm text-texto-suave">Marque, confirme e acompanhe as consultas da clínica.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <BotaoGerarPdf
+          opcoes={[
+            {
+              id: "dia",
+              rotulo: "Agenda do dia",
+              descricao: `${nomeDoDia} · ${doDiaValidas ? plural(doDiaValidas, "consulta") : "sem consultas"}`,
+              icone: CalendarDays,
+              bloqueio: carregando ? "Carregando a agenda..." : undefined,
+              gerar: async () => (await import("@/utils/pdf/relatorios/agenda")).pdfAgendaDoDia(dia, agendamentos, assinaturaDoPerfil(perfil)),
+            },
+            {
+              id: "lista",
+              rotulo: selecionadosVisiveis.length > 0 ? "Consultas marcadas" : "Lista de consultas",
+              descricao: `${plural(listaPdf.length, "consulta")} · ${recortePdf}`,
+              icone: LayoutList,
+              bloqueio: carregando ? "Carregando a agenda..." : listaPdf.length === 0 ? "Nenhuma consulta com esse filtro" : undefined,
+              gerar: async () => (await import("@/utils/pdf/relatorios/agenda")).pdfListaDeAgendamentos(listaPdf, recortePdf, assinaturaDoPerfil(perfil)),
+            },
+          ]}
+        />
         <button
           type="button"
           onClick={() => abrirNovo()}
@@ -351,6 +384,7 @@ export function AgendaPage() {
           Novo agendamento
           <kbd className="ml-1 hidden rounded-md bg-fundo/15 px-1.5 py-0.5 text-[10px] font-bold sm:inline">N</kbd>
         </button>
+        </div>
       </motion.div>
 
       {/* ---------- Números ---------- */}

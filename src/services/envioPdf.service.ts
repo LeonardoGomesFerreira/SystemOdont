@@ -14,12 +14,20 @@ import { minhaColecao } from "@/services/firebase/dados";
 import { setDoc, writeBatch } from "@/services/firebase/gravacao";
 import { telefoneInternacional } from "@/services/whatsapp.service";
 import { useConversas } from "@/stores/conversas.store";
+import { FileCheck2, Printer } from "lucide-react";
 import { abrirLink, linkWhatsApp } from "@/utils/links";
+import { notificar } from "@/utils/notificar";
 
 const funcoes = () => getFunctions(db.app, "southamerica-east1");
 
-/** Salva o PDF na pasta Downloads. */
-export function baixarPdf(pdf: Blob, nome: string) {
+/** Aviso de que a impressão está abrindo (todo botão de imprimir mostra). */
+export function avisarImpressao(descricao = "Escolha a impressora — ou \"Salvar como PDF\".") {
+  notificar.info("Abrindo a impressão", { id: "impressao", icone: Printer, duracao: 4000, descricao });
+}
+
+/** Salva o PDF na pasta Downloads (e avisa, a não ser que `avisar` seja false). */
+export function baixarPdf(pdf: Blob, nome: string, { avisar = true } = {}) {
+  if (avisar) notificar.sucesso("PDF salvo em Downloads", { id: "pdf-salvo", icone: FileCheck2, descricao: nome });
   const url = URL.createObjectURL(pdf);
   const link = document.createElement("a");
   link.href = url;
@@ -32,6 +40,7 @@ export function baixarPdf(pdf: Blob, nome: string) {
 
 /** Abre a janela de impressão do PDF (sem sair da tela). */
 export function imprimirPdf(pdf: Blob) {
+  avisarImpressao();
   const url = URL.createObjectURL(pdf);
   const quadro = document.createElement("iframe");
   quadro.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0";
@@ -82,7 +91,7 @@ export function podeEnviarDireto(pacienteId: string): { conectado: boolean; jane
 
 /** Modo simples: baixa o PDF e abre o WhatsApp do computador na conversa. */
 export async function enviarPeloComputador({ paciente, pdf, nomeArquivo, legenda }: EnvioPdf): Promise<ResultadoEnvio> {
-  baixarPdf(pdf, nomeArquivo);
+  baixarPdf(pdf, nomeArquivo, { avisar: false });
   await abrirLink(linkWhatsApp(paciente.telefone, legenda));
   return "manual";
 }

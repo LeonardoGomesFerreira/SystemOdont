@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, PieChart, Scale, Sun, TrendingDown, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, PieChart, ReceiptText, Scale, Sun, TrendingDown, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { CATEGORIAS, faturamentoDe, fatiasDe, periodoDe, variacao, type Faturado, type TipoPeriodo } from "@/constants/financeiro";
 import { FORMAS_PAGAMENTO } from "@/constants/orcamentos";
+import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
 import { excluirLancamentos, marcarPagos, restaurarLancamentos, type DadosLancamento, type Lancamento } from "@/services/lancamentos.service";
 import { useLancamentos } from "@/stores/lancamentos.store";
 import { useOrcamentos } from "@/stores/orcamentos.store";
+import { usePerfil } from "@/stores/perfil.store";
 import { cn } from "@/utils/classes";
 import { hojeIso } from "@/utils/datas";
 import { formatarReais } from "@/utils/dinheiro";
@@ -65,6 +68,7 @@ export function FinanceiroPage() {
   const { carregando: carregandoLancamentos, lancamentos } = useLancamentos();
   const { carregando: carregandoOrcamentos, orcamentos } = useOrcamentos();
   const carregando = carregandoLancamentos || carregandoOrcamentos;
+  const perfil = usePerfil();
 
   const [tipo, setTipo] = useState<TipoPeriodo>(periodoSalvo);
   const [deslocamento, setDeslocamento] = useState(0);
@@ -190,6 +194,26 @@ export function FinanceiroPage() {
           <p className="mt-1 text-sm text-texto-suave">Como está a clínica no dia, na semana, no mês e no ano. Orçamento aprovado entra aqui sozinho.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <BotaoGerarPdf
+            opcoes={[
+              {
+                id: "periodo",
+                rotulo: "Relatório do período",
+                descricao: `${periodo.rotulo.charAt(0).toUpperCase()}${periodo.rotulo.slice(1)} · entradas, despesas e lucro`,
+                icone: PieChart,
+                bloqueio: carregando ? "Carregando o financeiro..." : undefined,
+                gerar: async () => (await import("@/utils/pdf/relatorios/financeiro")).pdfRelatorioFinanceiro(periodo, atual, assinaturaDoPerfil(perfil)),
+              },
+              {
+                id: "contas",
+                rotulo: "Contas a pagar",
+                descricao: contasAPagar.length ? `${contasAPagar.length} em aberto · ${formatarReais(somar(contasAPagar))}${vencidas.length ? ` · ${vencidas.length} vencida${vencidas.length === 1 ? "" : "s"}` : ""}` : "Nenhuma conta em aberto",
+                icone: ReceiptText,
+                bloqueio: carregando ? "Carregando o financeiro..." : undefined,
+                gerar: async () => (await import("@/utils/pdf/relatorios/financeiro")).pdfContasAPagar(contasAPagar, hoje, assinaturaDoPerfil(perfil)),
+              },
+            ]}
+          />
           <BotaoNovo icone={ArrowDownLeft} rotulo="Entrada avulsa" tecla="E" classe="border border-borda-forte bg-white/3 text-texto-suave hover:text-texto" aoClicar={() => abrirNovo({ tipo: "entrada" })} />
           <BotaoNovo icone={ArrowUpRight} rotulo="Nova despesa" tecla="D" classe="bg-linear-to-r from-ouro to-ouro-escuro text-fundo shadow-lg shadow-ouro/20 hover:brightness-110" aoClicar={() => abrirNovo({ tipo: "saida" })} />
         </div>

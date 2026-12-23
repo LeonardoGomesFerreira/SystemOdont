@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarClock, ClipboardList, HeartPulse, LayoutDashboard, MessageCircle, Repeat, Stethoscope, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "react-router";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { IconeDente } from "@/components/ui/IconeDente";
-import { registrarAbertura } from "@/services/auditoria.service";
+import { registrarAbertura, registrarAcesso } from "@/services/auditoria.service";
 import { alertasDe } from "@/constants/anamnese";
 import { letraDaFace } from "@/constants/odontograma";
 import { SeletorPaciente } from "@/pages/agenda/components/SeletorPaciente";
+import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
 import { ChipsAlertas } from "@/pages/anamnese/components/AlertasAnamnese";
 import { OdontogramaPaciente, contarOdontograma } from "@/pages/odontograma/OdontogramaPaciente";
 import { descreverMarcacao } from "@/pages/odontograma/marcacoes";
@@ -19,6 +21,7 @@ import { useAnamneses } from "@/stores/anamneses.store";
 import { useEvolucoes } from "@/stores/evolucoes.store";
 import { useOdontogramas } from "@/stores/odontogramas.store";
 import { usePacientes } from "@/stores/pacientes.store";
+import { usePerfil } from "@/stores/perfil.store";
 import { cn } from "@/utils/classes";
 import { deIso, hojeIso } from "@/utils/datas";
 import { abrirLink, linkWhatsApp } from "@/utils/links";
@@ -130,6 +133,10 @@ function registrarConcluidos(paciente: Paciente, itens: Marcacao[]) {
 function Cabecalho({ paciente, aoTrocar }: { paciente: Paciente; aoTrocar: () => void }) {
   const anamnese = useAnamneses((estado) => estado.porPaciente.get(paciente.id));
   const criticos = anamnese ? alertasDe(anamnese.respostas, anamnese.detalhes).filter((alerta) => alerta.nivel === "critico") : [];
+  const perfil = usePerfil();
+  const evolucoes = useEvolucoes((estado) => estado.evolucoes);
+  const agendamentos = useAgendamentos((estado) => estado.agendamentos);
+  const odontograma = useOdontogramas((estado) => estado.porPaciente.get(paciente.id));
   const idade = calcularIdade(paciente.nascimento);
   const sexo = { feminino: "Feminino", masculino: "Masculino", outro: "" }[paciente.sexo];
 
@@ -150,7 +157,7 @@ function Cabecalho({ paciente, aoTrocar }: { paciente: Paciente; aoTrocar: () =>
           </p>
           {criticos.length > 0 && <ChipsAlertas alertas={criticos} maximo={4} className="mt-2" />}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {paciente.telefone && (
             <button
               type="button"
@@ -164,6 +171,38 @@ function Cabecalho({ paciente, aoTrocar }: { paciente: Paciente; aoTrocar: () =>
               <MessageCircle className="size-4" /> <span className="hidden sm:inline">WhatsApp</span>
             </button>
           )}
+          <BotaoGerarPdf
+            tamanho="p"
+            opcoes={[
+              {
+                id: "prontuario",
+                rotulo: "Prontuário completo",
+                descricao: "Dados, alertas, odontograma, evolução e consultas",
+                icone: HeartPulse,
+                gerar: async () =>
+                  (await import("@/utils/pdf/relatorios/prontuario")).pdfProntuario(
+                    {
+                      paciente,
+                      anamnese,
+                      odontograma,
+                      evolucoes: evolucoes.filter((evolucao) => evolucao.pacienteId === paciente.id),
+                      consultas: agendamentos.filter((agendamento) => agendamento.pacienteId === paciente.id),
+                    },
+                    assinaturaDoPerfil(perfil),
+                  ),
+                aoGerar: () => registrarAcesso({ acao: "imprimiu", area: "Prontuário", pacienteId: paciente.id, pacienteNome: paciente.nome, chave: `pdf-prontuario:${paciente.id}` }),
+              },
+              {
+                id: "anamnese",
+                rotulo: "Ficha de anamnese",
+                descricao: anamnese ? "Respostas com Sim / Não e assinatura" : undefined,
+                icone: ClipboardList,
+                bloqueio: anamnese ? undefined : "Este paciente ainda não tem anamnese",
+                gerar: async () => (await import("@/utils/pdf/relatorios/anamnese")).pdfFichasDeAnamnese([{ ...anamnese!, paciente }], assinaturaDoPerfil(perfil)),
+                aoGerar: () => registrarAcesso({ acao: "imprimiu", area: "Anamnese", pacienteId: paciente.id, pacienteNome: paciente.nome, chave: `pdf-anamnese:${paciente.id}` }),
+              },
+            ]}
+          />
           <button
             type="button"
             onClick={aoTrocar}

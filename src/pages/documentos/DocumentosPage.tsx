@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { Download, FilePlus2, LoaderCircle, Printer, Send, TriangleAlert } from "lucide-react";
+import { Download, FilePlus2, FileText, History, LoaderCircle, Printer, Send, TriangleAlert } from "lucide-react";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { TIPO_POR_ID, TIPOS_DOCUMENTO, type DadosReceita, type TipoDocumento } from "@/constants/documentos";
 import { SeletorPaciente } from "@/pages/agenda/components/SeletorPaciente";
 import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
@@ -130,8 +131,7 @@ export function DocumentosPage() {
       }
 
       if (acao === "baixar") {
-        baixarPdf(pdf, nome);
-        notificar.sucesso("PDF salvo em Downloads", { descricao: nome });
+        baixarPdf(pdf, nome); // baixarPdf já avisa "PDF salvo em Downloads"
       } else if (acao === "imprimir") {
         imprimirPdf(pdf);
       } else {
@@ -204,6 +204,7 @@ export function DocumentosPage() {
           <h2 className="text-2xl font-bold tracking-tight">Documentos</h2>
           <p className="mt-1 text-sm text-texto-suave">Receitas, atestados e declarações em PDF, com os dados da clínica e do paciente — prontos para imprimir ou mandar no WhatsApp.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
         <AnimatePresence>
           {abertoId && (
             <motion.button
@@ -221,6 +222,28 @@ export function DocumentosPage() {
             </motion.button>
           )}
         </AnimatePresence>
+        <BotaoGerarPdf
+          tamanho="p"
+          opcoes={[
+            {
+              id: "atual",
+              rotulo: `${TIPO_POR_ID.get(tipo)!.rotulo} na tela`,
+              descricao: paciente ? `${paciente.nome} · fica salvo no histórico` : undefined,
+              icone: FileText,
+              bloqueio: faltando || undefined,
+              acao: (modo) => emitir(modo),
+            },
+            {
+              id: "historico",
+              rotulo: "Histórico de documentos",
+              descricao: `${documentos.length} ${documentos.length === 1 ? "documento emitido" : "documentos emitidos"}`,
+              icone: History,
+              bloqueio: carregandoDocumentos ? "Carregando o histórico..." : documentos.length === 0 ? "Nenhum documento emitido ainda" : undefined,
+              gerar: async () => (await import("@/utils/pdf/relatorios/documentos")).pdfHistoricoDeDocumentos(documentos, assinatura),
+            },
+          ]}
+        />
+        </div>
       </motion.div>
 
       {/* ---------- Tipo ---------- */}

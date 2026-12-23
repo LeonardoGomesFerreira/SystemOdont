@@ -7,7 +7,9 @@
  */
 import { calcularTotais, FORMA_POR_ID, SITUACOES, textoPagamento, type Desconto, type ItemOrcamento, type Pagamento, type SituacaoOrcamento } from "@/constants/orcamentos";
 import { isoParaDataBr } from "@/utils/brasil";
+import { Printer } from "lucide-react";
 import { formatarReais } from "@/utils/dinheiro";
+import { notificar } from "@/utils/notificar";
 import { enderecoDaClinica, nomeComTratamento, profissaoDe, type EstadoPerfil } from "@/stores/perfil.store";
 
 export interface DocumentoOrcamento {
@@ -206,6 +208,7 @@ const ESTILO = `
 /** Abre a janela de impressão com um ou vários orçamentos (um por página). */
 export function imprimirOrcamentos(orcamentos: DocumentoOrcamento[], assinatura: Assinatura) {
   if (orcamentos.length === 0) return;
+  notificar.info("Abrindo a impressão", { id: "impressao", icone: Printer, duracao: 4000, descricao: orcamentos.length === 1 ? `Orçamento ${orcamentos[0]!.numero}` : `${orcamentos.length} orçamentos` });
   const titulo = orcamentos.length === 1 ? `Orçamento ${orcamentos[0]!.numero} - ${orcamentos[0]!.paciente.nome}` : "Orçamentos";
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/><title>${escapar(titulo)}</title><style>${ESTILO}</style></head><body>${orcamentos.map((item) => pagina(item, assinatura)).join("")}</body></html>`;
 

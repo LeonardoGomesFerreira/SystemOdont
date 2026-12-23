@@ -6,6 +6,7 @@ import {
   CalendarClock,
   ClipboardList,
   ClipboardPlus,
+  FileStack,
   FileText,
   PencilLine,
   Printer,
@@ -18,9 +19,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useSearchParams } from "react-router";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
 import { alertasDe, precisaRevisar, progressoDe, type AlertaClinico } from "@/constants/anamnese";
+import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
 import { AvatarPaciente } from "@/pages/pacientes/components/AvatarPaciente";
+import { registrarAcesso } from "@/services/auditoria.service";
 import { excluirAnamneses, restaurarAnamneses, type Anamnese } from "@/services/anamneses.service";
 import type { Paciente } from "@/services/pacientes.service";
 import { useAnamneses } from "@/stores/anamneses.store";
@@ -41,6 +45,8 @@ const SUAVE = [0.22, 1, 0.36, 1] as const;
 const POR_PAGINA = 40;
 
 type Filtro = "todas" | "criticas" | "revisar" | "sem";
+
+const NOME_FILTRO: Record<Filtro, string> = { todas: "Todas as fichas", criticas: "Com alerta crítico", revisar: "Para revisar", sem: "Sem anamnese" };
 type Ordem = "recentes" | "nome" | "alertas";
 
 const ORDENS: { valor: Ordem; rotulo: string }[] = [
@@ -275,6 +281,38 @@ export function AnamnesePage() {
   }
 
   const filtrando = busca.trim() !== "" || filtro !== "todas";
+
+  /* ---------- PDF ---------- */
+  const recortePdf = [NOME_FILTRO[filtro], busca.trim() && `busca "${busca.trim()}"`].filter(Boolean).join(" · ");
+  const opcoesPdf = [
+    {
+      id: "fichas",
+      rotulo: selecionadas.length > 1 ? "Fichas marcadas" : "Ficha marcada",
+      descricao: selecionadas.length === 1 ? selecionadas[0]!.nome : `${plural(selecionadas.length, "ficha")} completas · uma por folha`,
+      icone: ClipboardList,
+      bloqueio: selecionadas.length === 0 ? "Marque as fichas na lista (caixinha)" : undefined,
+      gerar: async () => (await import("@/utils/pdf/relatorios/anamnese")).pdfFichasDeAnamnese(selecionadas.map(fichaDe), assinaturaDoPerfil(perfil)),
+      aoGerar: () => {
+        for (const linha of selecionadas.slice(0, 30)) registrarAcesso({ acao: "imprimiu", area: "Anamnese", pacienteId: linha.anamnese.pacienteId, pacienteNome: linha.nome, chave: `pdf-anamnese:${linha.anamnese.pacienteId}` });
+      },
+    },
+    {
+      id: "resumo",
+      rotulo: "Resumo das fichas",
+      descricao: `${plural(filtradas.length, "ficha")} · ${recortePdf}`,
+      icone: FileStack,
+      bloqueio: carregando ? "Carregando as fichas..." : filtradas.length === 0 ? "Nenhuma ficha nesta lista" : undefined,
+      gerar: async () => (await import("@/utils/pdf/relatorios/anamnese")).pdfResumoDeAnamneses(filtradas.map(fichaDe), recortePdf, assinaturaDoPerfil(perfil)),
+      aoGerar: () => registrarAcesso({ acao: "imprimiu", area: "Resumo das anamneses", detalhe: `${plural(filtradas.length, "ficha")} · ${recortePdf}` }),
+    },
+    {
+      id: "branco",
+      rotulo: "Ficha em branco",
+      descricao: "Para o paciente preencher à mão",
+      icone: FileText,
+      gerar: async () => (await import("@/utils/pdf/relatorios/anamnese")).pdfFichasDeAnamnese([{ paciente: null }], assinaturaDoPerfil(perfil)),
+    },
+  ];
   const colunas = "grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[auto_minmax(0,1.1fr)_minmax(0,1fr)_9rem_7.5rem]";
 
   return (
@@ -286,6 +324,7 @@ export function AnamnesePage() {
           <p className="mt-1 text-sm text-texto-suave">Histórico de saúde dos pacientes, com os alertas que importam no atendimento.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <BotaoGerarPdf opcoes={opcoesPdf} />
           <button
             type="button"
             onClick={() => imprimir([{ paciente: null }])}

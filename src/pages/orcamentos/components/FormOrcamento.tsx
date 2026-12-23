@@ -279,8 +279,7 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
   async function baixarPdfRascunho() {
     try {
       const { pdf, nome } = await gerarPdfOrcamento(documento(), assinatura);
-      baixarPdf(pdf, nome);
-      notificar.sucesso("PDF salvo em Downloads", { descricao: nome });
+      baixarPdf(pdf, nome); // baixarPdf já avisa "PDF salvo em Downloads"
     } catch (erro) {
       notificar.falha(erro, "Não consegui gerar o PDF");
     }

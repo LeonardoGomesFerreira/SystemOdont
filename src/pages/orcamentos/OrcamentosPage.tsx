@@ -36,6 +36,7 @@ import {
   type SituacaoOrcamento,
   type StatusOrcamento,
 } from "@/constants/orcamentos";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
 import { AvatarPaciente } from "@/pages/pacientes/components/AvatarPaciente";
 import { excluirOrcamentos, mudarStatus, restaurarOrcamentos, voltarStatus, type Orcamento } from "@/services/orcamentos.service";
@@ -194,8 +195,7 @@ export function OrcamentosPage() {
   async function baixarPdfDe(orcamento: Orcamento) {
     try {
       const { pdf, nome } = await gerarPdfOrcamento(documentoDe(orcamento), assinatura);
-      baixarPdf(pdf, nome);
-      notificar.sucesso("PDF salvo em Downloads", { descricao: nome });
+      baixarPdf(pdf, nome); // baixarPdf já avisa "PDF salvo em Downloads"
     } catch (erro) {
       notificar.falha(erro, "Não consegui gerar o PDF");
     }
@@ -260,6 +260,14 @@ export function OrcamentosPage() {
     { id: "vencido", rotulo: "Vencidos" },
   ];
 
+  /* ---------- PDF ---------- */
+  const marcadosPdf = lista.filter(({ orcamento }) => selecionados.has(orcamento.id));
+  const listaPdf = marcadosPdf.length > 0 ? marcadosPdf : lista;
+  const recortePdf =
+    marcadosPdf.length > 0
+      ? `${marcadosPdf.length} ${marcadosPdf.length === 1 ? "orçamento marcado" : "orçamentos marcados"}`
+      : [filtro === "todos" ? "Todos os orçamentos" : FILTROS.find((item) => item.id === filtro)?.rotulo, busca.trim() && `busca "${busca.trim()}"`].filter(Boolean).join(" · ");
+
   return (
     <div className="space-y-5 pb-24">
       {/* ---------- Cabeçalho ---------- */}
@@ -268,6 +276,27 @@ export function OrcamentosPage() {
           <h2 className="text-2xl font-bold tracking-tight">Orçamentos</h2>
           <p className="mt-1 text-sm text-texto-suave">Monte o plano com os valores, imprima ou envie pelo WhatsApp e acompanhe as aprovações.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <BotaoGerarPdf
+          opcoes={[
+            {
+              id: "lista",
+              rotulo: "Relatório de orçamentos",
+              descricao: `${listaPdf.length} ${listaPdf.length === 1 ? "orçamento" : "orçamentos"} · ${recortePdf}`,
+              icone: FileText,
+              bloqueio: carregando ? "Carregando os orçamentos..." : listaPdf.length === 0 ? "Nenhum orçamento nesta lista" : undefined,
+              gerar: async () => (await import("@/utils/pdf/relatorios/orcamentos")).pdfListaDeOrcamentos(listaPdf, recortePdf, assinatura),
+            },
+            {
+              id: "completo",
+              rotulo: "Orçamento completo",
+              descricao: marcadosPdf.length === 1 ? `${marcadosPdf[0]!.orcamento.pacienteNome} · com os procedimentos e valores` : undefined,
+              icone: FileDown,
+              bloqueio: marcadosPdf.length === 1 ? undefined : marcadosPdf.length > 1 ? "Marque só um orçamento (ou use o menu ⋮ de cada um)" : "Clique em Selecionar e marque um orçamento",
+              gerar: () => gerarPdfOrcamento(documentoDe(marcadosPdf[0]!.orcamento), assinatura),
+            },
+          ]}
+        />
         <motion.button
           type="button"
           whileTap={{ scale: 0.97 }}
@@ -277,6 +306,7 @@ export function OrcamentosPage() {
           <Plus className="size-4.5" /> Novo orçamento
           <kbd className="ml-1 hidden rounded-md bg-fundo/15 px-1.5 py-0.5 text-[10px] font-bold sm:inline">N</kbd>
         </motion.button>
+        </div>
       </motion.div>
 
       {/* ---------- Números ---------- */}

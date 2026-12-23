@@ -12,7 +12,9 @@
 import { alertasDe, ESTILO_NIVEL, perguntasPara, SECOES_ANAMNESE, type Resposta } from "@/constants/anamnese";
 import type { Paciente } from "@/services/pacientes.service";
 import { isoParaDataBr } from "@/utils/brasil";
+import { Printer } from "lucide-react";
 import { calcularIdade } from "@/utils/tempo";
+import { notificar } from "@/utils/notificar";
 
 export interface FichaParaImprimir {
   paciente: Paciente | null;
@@ -160,6 +162,7 @@ const ESTILO = `
 /** Abre a janela de impressão com uma ou várias fichas. */
 export function imprimirAnamneses(fichas: FichaParaImprimir[], assinatura: Assinatura) {
   if (fichas.length === 0) return;
+  notificar.info("Abrindo a impressão", { id: "impressao", icone: Printer, duracao: 4000, descricao: fichas.length === 1 ? "Ficha de anamnese" : `${fichas.length} fichas de anamnese` });
   const titulo = fichas.length === 1 ? `Anamnese - ${fichas[0]!.paciente?.nome ?? fichas[0]!.pacienteNome ?? "em branco"}` : "Anamneses";
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/><title>${escapar(titulo)}</title><style>${ESTILO}</style></head><body>${fichas
     .map((ficha) => pagina(ficha, assinatura))

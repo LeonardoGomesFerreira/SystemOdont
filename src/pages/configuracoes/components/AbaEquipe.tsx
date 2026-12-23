@@ -37,8 +37,11 @@ import {
   type NovoMembro,
   type Papel,
 } from "@/services/consultorio.service";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
+import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
 import { auth } from "@/services/firebase/conexao";
 import { useAuthStore } from "@/stores/auth.store";
+import { usePerfil } from "@/stores/perfil.store";
 import { cn } from "@/utils/classes";
 import { notificar } from "@/utils/notificar";
 import { obterIniciais } from "@/utils/texto";
@@ -462,6 +465,7 @@ function ConfirmarRemocao({ membro, aoFechar, aoConfirmar, removendo }: PropsCon
 /** Configurações → Equipe: quem faz parte do consultório e o que cada um pode fazer. */
 export function AbaEquipe() {
   const consultorio = useAuthStore((estado) => estado.consultorio);
+  const perfil = usePerfil();
   const [membros, setMembros] = useState<MembroEquipe[] | null>(null);
   const [erroLista, setErroLista] = useState("");
   const [novoAberto, setNovoAberto] = useState(false);
@@ -534,13 +538,28 @@ export function AbaEquipe() {
         titulo="Membros do consultório"
         texto={membros ? `${administradores} ${administradores === 1 ? "administrador" : "administradores"} · ${funcionarios} ${funcionarios === 1 ? "funcionário" : "funcionários"}` : "Carregando..."}
         extra={
-          <button
-            type="button"
-            onClick={() => setNovoAberto(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-ouro to-ouro-escuro px-4 text-[13px] font-bold text-fundo shadow-lg shadow-ouro/25 transition hover:brightness-110"
-          >
-            <UserPlus className="size-4" /> Novo membro
-          </button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <BotaoGerarPdf
+              tamanho="p"
+              opcoes={[
+                {
+                  id: "equipe",
+                  rotulo: "Lista da equipe",
+                  descricao: membros ? `${membros.length} ${membros.length === 1 ? "pessoa" : "pessoas"} · papéis e acesso` : undefined,
+                  icone: Users,
+                  bloqueio: membros ? undefined : "Carregando a equipe...",
+                  gerar: async () => (await import("@/utils/pdf/relatorios/equipe")).pdfEquipe(membros ?? [], assinaturaDoPerfil(perfil)),
+                },
+              ]}
+            />
+            <button
+              type="button"
+              onClick={() => setNovoAberto(true)}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-ouro to-ouro-escuro px-4 text-[13px] font-bold text-fundo shadow-lg shadow-ouro/25 transition hover:brightness-110"
+            >
+              <UserPlus className="size-4" /> Novo membro
+            </button>
+          </div>
         }
       >
         {erroLista ? (

@@ -5,6 +5,7 @@ import {
   ArrowDownWideNarrow,
   Cake,
   Eye,
+  FileUser,
   Mars,
   MessageCircle,
   PencilLine,
@@ -19,9 +20,13 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
+import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
+import { registrarAcesso } from "@/services/auditoria.service";
 import { definirSituacao, excluirPacientes, restaurarPacientes, type Paciente } from "@/services/pacientes.service";
 import { usePacientes } from "@/stores/pacientes.store";
+import { usePerfil } from "@/stores/perfil.store";
 import { apenasNumeros } from "@/utils/brasil";
 import { cn } from "@/utils/classes";
 import { abrirLink, linkWhatsApp } from "@/utils/links";
@@ -38,6 +43,8 @@ const POR_PAGINA = 40;
 
 type Filtro = "todos" | "ativos" | "inativos" | "aniversariantes";
 type Ordem = "nome" | "recentes" | "idade";
+
+const NOME_FILTRO: Record<Filtro, string> = { todos: "Todos os pacientes", ativos: "Pacientes ativos", inativos: "Pacientes inativos", aniversariantes: "Aniversariantes do mês" };
 
 const ORDENS: { valor: Ordem; rotulo: string }[] = [
   { valor: "nome", rotulo: "A–Z" },
@@ -260,6 +267,16 @@ export function PacientesPage() {
 
   const filtrando = busca.trim() !== "" || filtro !== "todos";
 
+  /* ---------- PDF ---------- */
+  const perfil = usePerfil();
+  const paraPdf = selecionadosVisiveis.length > 0 ? selecionadosVisiveis : filtrados;
+  const recortePdf =
+    selecionadosVisiveis.length > 0
+      ? `${plural(selecionadosVisiveis.length, "paciente")} ${selecionadosVisiveis.length === 1 ? "marcado" : "marcados"}`
+      : [NOME_FILTRO[filtro], busca.trim() && `busca "${busca.trim()}"`].filter(Boolean).join(" · ");
+  const fichaAberta = fichaId ? pacientes.find((paciente) => paciente.id === fichaId) : undefined;
+  const fichasPdf = selecionadosVisiveis.length > 0 ? selecionadosVisiveis : fichaAberta ? [fichaAberta] : [];
+
   return (
     <div className="space-y-5 pb-20">
       {/* ---------- Cabeçalho ---------- */}
@@ -273,6 +290,31 @@ export function PacientesPage() {
           <h2 className="text-2xl font-bold tracking-tight">Cadastro de pacientes</h2>
           <p className="mt-1 text-sm text-texto-suave">Fichas, contatos e endereços de quem é atendido na clínica.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <BotaoGerarPdf
+          opcoes={[
+            {
+              id: "lista",
+              rotulo: "Lista de pacientes",
+              descricao: `${plural(paraPdf.length, "paciente")} · ${recortePdf}`,
+              icone: Users,
+              bloqueio: carregando ? "Carregando os pacientes..." : paraPdf.length === 0 ? "Nenhum paciente nesta lista" : undefined,
+              gerar: async () => (await import("@/utils/pdf/relatorios/pacientes")).pdfListaDePacientes(paraPdf, assinaturaDoPerfil(perfil), recortePdf),
+              aoGerar: () => registrarAcesso({ acao: "imprimiu", area: "Lista de pacientes", detalhe: `${plural(paraPdf.length, "paciente")} · ${recortePdf}` }),
+            },
+            {
+              id: "fichas",
+              rotulo: fichasPdf.length > 1 ? "Fichas completas" : "Ficha completa",
+              descricao: fichasPdf.length === 1 ? fichasPdf[0]!.nome : `${plural(fichasPdf.length, "ficha")} · uma por folha`,
+              icone: FileUser,
+              bloqueio: fichasPdf.length === 0 ? "Marque os pacientes na lista ou abra uma ficha" : undefined,
+              gerar: async () => (await import("@/utils/pdf/relatorios/pacientes")).pdfFichasDePacientes(fichasPdf, assinaturaDoPerfil(perfil)),
+              aoGerar: () => {
+                for (const paciente of fichasPdf.slice(0, 30)) registrarAcesso({ acao: "imprimiu", area: "Ficha do paciente", pacienteId: paciente.id, pacienteNome: paciente.nome, chave: `pdf-ficha:${paciente.id}` });
+              },
+            },
+          ]}
+        />
         <button
           type="button"
           onClick={abrirNovo}
@@ -282,6 +324,7 @@ export function PacientesPage() {
           Novo paciente
           <kbd className="ml-1 hidden rounded-md bg-fundo/15 px-1.5 py-0.5 text-[10px] font-bold sm:inline">N</kbd>
         </button>
+        </div>
       </motion.div>
 
       {/* ---------- Números (também são filtros) ---------- */}
