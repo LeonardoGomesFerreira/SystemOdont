@@ -3,11 +3,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { CheckCheck, ClipboardCheck, FileText, History, ListChecks, Trash2, X } from "lucide-react";
 import { useNavigate } from "react-router";
 import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
-import { CONDICAO_POR_ID, ESTADOS, letraDaFace, nomeDoDente, type Estado } from "@/constants/odontograma";
+import { COR_CONDICAO, CONDICAO_POR_ID, ESTADOS, letraDaFace, PROCEDIMENTO, REGIOES, type Estado } from "@/constants/odontograma";
 import type { Marcacao } from "@/services/odontogramas.service";
 import { isoParaDataBr } from "@/utils/brasil";
 import { cn } from "@/utils/classes";
-import { ORDEM_FACES, ordenarMarcacoes } from "../marcacoes";
+import { SinalEstado } from "./SinalEstado";
+import { nomeDaMarcacao, nomeDoLugar, ORDEM_FACES, ordenarMarcacoes, quandoDaMarcacao } from "../marcacoes";
 
 const SUAVE = [0.22, 1, 0.36, 1] as const;
 
@@ -112,7 +113,9 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
             </span>
             <p className="mt-3 text-sm font-semibold">{aba === "planejado" ? "Nada a fazer" : "Nada feito ainda"}</p>
             <p className="mt-1 text-[12px] text-texto-suave">
-              {aba === "planejado" ? "Escolha uma condição na barra e clique nos dentes. Vermelho = a fazer." : "O que já existe na boca ou foi tratado aparece aqui, em azul."}
+              {aba === "planejado"
+                ? "Escolha uma condição ou procedimento na barra e clique nos dentes. Vermelho = a fazer."
+                : "Para lançar o que já foi feito antes, escolha “Feito / existente” na barra, a data e clique nos dentes."}
             </p>
           </div>
         </div>
@@ -135,8 +138,10 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
           <ul className="barra-fina flex-1 divide-y divide-borda overflow-y-auto">
             <AnimatePresence initial={false}>
               {lista.map((marcacao) => {
-                const condicao = CONDICAO_POR_ID.get(marcacao.condicao)!;
+                const condicao = CONDICAO_POR_ID.get(marcacao.condicao) ?? PROCEDIMENTO;
                 const Icone = condicao.icone;
+                const nome = nomeDaMarcacao(marcacao);
+                const geral = marcacao.dente === 0;
                 const marcado = selecionados.has(marcacao.id);
                 const faces = ORDEM_FACES.filter((face) => marcacao.faces.includes(face)).map((face) => letraDaFace(face, marcacao.dente));
                 return (
@@ -148,19 +153,34 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
                     exit={{ opacity: 0, x: -20, transition: { duration: 0.15 } }}
                     className={cn("group flex items-center gap-2.5 px-4 py-2.5 transition-colors", marcado ? "bg-ouro/6" : "hover:bg-white/3")}
                   >
-                    <CaixaSelecao rotulo={`Selecionar ${condicao.nome} do dente ${marcacao.dente}`} rotuloOculto checked={marcado} onChange={() => alternar(marcacao.id)} />
-                    <button type="button" onClick={() => aoSelecionarDente(marcacao.dente)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left" title={nomeDoDente(marcacao.dente)}>
-                      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border text-[12px] font-bold tabular-nums", ESTADOS[marcacao.estado].borda, ESTADOS[marcacao.estado].fundo, ESTADOS[marcacao.estado].texto)}>
-                        {marcacao.dente}
+                    <CaixaSelecao rotulo={`Selecionar ${nome} ${geral ? "(geral)" : `do dente ${marcacao.dente}`}`} rotuloOculto checked={marcado} onChange={() => alternar(marcacao.id)} />
+                    <button
+                      type="button"
+                      onClick={() => !geral && aoSelecionarDente(marcacao.dente)}
+                      className={cn("flex min-w-0 flex-1 items-center gap-2.5 text-left", geral && "cursor-default")}
+                      title={nomeDoLugar(marcacao)}
+                    >
+                      <span
+                        className={cn(
+                          "grid size-9 shrink-0 place-items-center rounded-lg border font-bold tabular-nums",
+                          geral ? "text-[9.5px] tracking-wide uppercase" : "text-[12px]",
+                          COR_CONDICAO[marcacao.condicao].borda,
+                          COR_CONDICAO[marcacao.condicao].fundo,
+                          COR_CONDICAO[marcacao.condicao].texto,
+                          marcacao.estado === "planejado" && "border-dashed",
+                        )}
+                      >
+                        {geral ? REGIOES[marcacao.regiao ?? "boca"].curto : marcacao.dente}
                       </span>
                       <span className="min-w-0">
                         <span className="flex items-center gap-1.5 truncate text-[13px] font-semibold">
-                          <Icone className="size-3.5 shrink-0 text-texto-suave" />
-                          {condicao.nome}
+                          <Icone className={cn("size-3.5 shrink-0", COR_CONDICAO[marcacao.condicao].texto)} />
+                          <span className="truncate">{nome}</span>
                           {faces.length > 0 && <span className="font-mono text-[11.5px] font-normal text-texto-suave">{faces.join(" ")}</span>}
                         </span>
-                        <span className="block truncate text-[11.5px] text-texto-apagado">
-                          {marcacao.observacao || (marcacao.estado === "realizado" && marcacao.realizadaEm ? `Feito em ${isoParaDataBr(marcacao.realizadaEm)}` : nomeDoDente(marcacao.dente))}
+                        <span className="flex items-center gap-1.5 truncate text-[11.5px] text-texto-apagado">
+                          {!condicao.semEstado && <SinalEstado estado={marcacao.estado} />}
+                          {marcacao.observacao || (marcacao.estado === "realizado" ? quandoDaMarcacao(marcacao, isoParaDataBr) : nomeDoLugar(marcacao))}
                         </span>
                       </span>
                     </button>
@@ -172,7 +192,7 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
                         aria-label={marcacao.estado === "planejado" ? "Marcar como feito" : "Voltar para a fazer"}
                         className={cn(
                           "grid size-8 shrink-0 place-items-center rounded-lg opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100",
-                          marcacao.estado === "planejado" ? "text-info hover:bg-info/12" : "text-perigo hover:bg-perigo/12",
+                          marcacao.estado === "planejado" ? "text-estado-feito hover:bg-estado-feito/12" : "text-estado-fazer hover:bg-estado-fazer/12",
                         )}
                       >
                         <CheckCheck className="size-4" />
@@ -204,7 +224,7 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
               onClick={() => executar((ids) => aoDefinirEstado(ids, aba === "planejado" ? "realizado" : "planejado"))}
               className={cn(
                 "inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold transition",
-                aba === "planejado" ? "bg-info/12 text-info hover:bg-info/20" : "text-texto-suave hover:bg-white/8 hover:text-texto",
+                aba === "planejado" ? "bg-estado-feito/12 text-estado-feito hover:bg-estado-feito/20" : "text-texto-suave hover:bg-white/8 hover:text-texto",
               )}
             >
               <CheckCheck className="size-4" /> {aba === "planejado" ? "Feito" : "A fazer"}

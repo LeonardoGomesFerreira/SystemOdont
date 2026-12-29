@@ -2,9 +2,9 @@
  * Transforma o plano de tratamento do odontograma em itens de orçamento,
  * já com o preço do catálogo de Serviços quando encontra um parecido.
  */
-import { CONDICAO_POR_ID, letraDaFace, type CondicaoId } from "@/constants/odontograma";
+import { letraDaFace, REGIOES, type CondicaoId } from "@/constants/odontograma";
 import { novoIdItem, type ItemOrcamento } from "@/constants/orcamentos";
-import { ORDEM_FACES } from "@/pages/odontograma/marcacoes";
+import { nomeDaMarcacao, ORDEM_FACES } from "@/pages/odontograma/marcacoes";
 import type { Marcacao } from "@/services/odontogramas.service";
 import type { Servico } from "@/services/servicos.service";
 
@@ -18,14 +18,20 @@ const PROCURAR: Record<CondicaoId, { procedimento: string; palavras: string[] }>
   canal: { procedimento: "Tratamento de canal", palavras: ["canal", "endodon"] },
   extracao: { procedimento: "Extração", palavras: ["extra", "exodon"] },
   ausente: { procedimento: "Ausente", palavras: [] },
-  coroa: { procedimento: "Coroa", palavras: ["coroa"] },
   implante: { procedimento: "Implante", palavras: ["implante"] },
-  fratura: { procedimento: "Restauração", palavras: ["restaura", "coroa"] },
-  protese: { procedimento: "Prótese", palavras: ["protese", "ponte"] },
+  protese: { procedimento: "Prótese", palavras: ["protese", "coroa", "ponte"] },
+  limpeza: { procedimento: "Limpeza", palavras: ["limpeza", "profilax"] },
+  clareamento: { procedimento: "Clareamento", palavras: ["clarea"] },
+  procedimento: { procedimento: "Procedimento", palavras: [] },
 };
 
 /** Acha o serviço do catálogo que combina com a marcação (ou null). */
 export function servicoParaMarcacao(marcacao: Marcacao, servicos: Servico[]): Servico | null {
+  // Procedimento escolhido dos Serviços: o próprio serviço (ou um com o mesmo nome)
+  if (marcacao.condicao === "procedimento") {
+    const nome = semAcento(marcacao.procedimento);
+    return servicos.find((servico) => servico.id === marcacao.servicoId) ?? servicos.find((servico) => semAcento(servico.nome) === nome) ?? null;
+  }
   const regra = PROCURAR[marcacao.condicao];
   if (!regra) return null;
   for (const palavra of regra.palavras) {
@@ -41,11 +47,12 @@ export function itemDaMarcacao(marcacao: Marcacao, servicos: Servico[]): ItemOrc
   const faces = ORDEM_FACES.filter((face) => marcacao.faces.includes(face))
     .map((face) => letraDaFace(face, marcacao.dente))
     .join("");
-  const nome = servico?.nome ?? PROCURAR[marcacao.condicao]?.procedimento ?? CONDICAO_POR_ID.get(marcacao.condicao)?.nome ?? "Procedimento";
+  const nome = marcacao.condicao === "procedimento" ? (servico?.nome ?? nomeDaMarcacao(marcacao)) : (servico?.nome ?? PROCURAR[marcacao.condicao]?.procedimento ?? nomeDaMarcacao(marcacao));
+  const lugar = marcacao.dente === 0 && marcacao.regiao && marcacao.regiao !== "boca" ? ` (${REGIOES[marcacao.regiao].nome.toLowerCase()})` : "";
   return {
     id: novoIdItem(),
-    descricao: faces ? `${nome} (${faces})` : nome,
-    dente: marcacao.dente,
+    descricao: faces ? `${nome} (${faces})` : `${nome}${lugar}`,
+    dente: marcacao.dente === 0 ? null : marcacao.dente,
     quantidade: 1,
     valorCentavos: servico?.valorCentavos ?? 0,
     origem: "plano",

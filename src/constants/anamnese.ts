@@ -185,3 +185,75 @@ export function precisaRevisar(atualizadaEm: Date | null, hoje = new Date()): bo
   if (!atualizadaEm) return false;
   return hoje.getTime() - atualizadaEm.getTime() > DIAS_PARA_REVISAR * 24 * 60 * 60 * 1000;
 }
+
+/* ------------------------------------------------------------------ */
+/* Última ida ao dentista                                              */
+/* ------------------------------------------------------------------ */
+
+/** Respostas rápidas (o campo continua aceitando texto livre). */
+export const ULTIMA_CONSULTA_OPCOES = ["Menos de 6 meses", "6 meses a 1 ano", "1 a 2 anos", "Mais de 2 anos", "Nunca foi"] as const;
+
+/* ------------------------------------------------------------------ */
+/* Pressão arterial                                                    */
+/* ------------------------------------------------------------------ */
+
+export interface Pressao {
+  sistolica: number;
+  diastolica: number;
+}
+
+/**
+ * "120/80", "120x80", "12/8" e "12 x 8" → { 120, 80 }.
+ * (No dia a dia se fala em "12 por 8": valores pequenos são multiplicados por 10.)
+ */
+export function lerPressao(texto: string): Pressao | null {
+  const achado = texto.match(/(\d{1,3}(?:[.,]\d)?)\s*[/xX]\s*(\d{1,3}(?:[.,]\d)?)/);
+  if (!achado) return null;
+  let sistolica = Number(achado[1]!.replace(",", "."));
+  let diastolica = Number(achado[2]!.replace(",", "."));
+  if (sistolica < 30) sistolica *= 10;
+  if (diastolica < 20) diastolica *= 10;
+  sistolica = Math.round(sistolica);
+  diastolica = Math.round(diastolica);
+  if (sistolica < 60 || sistolica > 260 || diastolica < 30 || diastolica > 160 || diastolica >= sistolica) return null;
+  return { sistolica, diastolica };
+}
+
+export type FaixaPressao = "baixa" | "normal" | "elevada" | "estagio1" | "estagio2" | "crise";
+
+export interface ClassePressao {
+  faixa: FaixaPressao;
+  rotulo: string;
+  /** Classes do selo. */
+  chip: string;
+  /** Vira alerta clínico? */
+  alerta?: { nivel: NivelAlerta; nota: string };
+}
+
+/** Faixas de referência (adulto). A conduta é sempre do(a) dentista. */
+export function classificarPressao({ sistolica, diastolica }: Pressao): ClassePressao {
+  if (sistolica >= 180 || diastolica >= 120) {
+    return {
+      faixa: "crise",
+      rotulo: "Muito alta",
+      chip: ESTILO_NIVEL.critico.chip,
+      alerta: { nivel: "critico", nota: "Pressão muito alta: adiar procedimentos eletivos e orientar avaliação médica." },
+    };
+  }
+  if (sistolica >= 140 || diastolica >= 90) {
+    return { faixa: "estagio2", rotulo: "Alta", chip: ESTILO_NIVEL.atencao.chip, alerta: { nivel: "atencao", nota: "Pressão alta hoje: medir de novo antes de anestesiar; cuidado com vasoconstritor." } };
+  }
+  if (sistolica >= 130 || diastolica >= 80) return { faixa: "estagio1", rotulo: "Um pouco alta", chip: ESTILO_NIVEL.atencao.chip, alerta: { nivel: "info", nota: "Pressão um pouco acima do ideal hoje." } };
+  if (sistolica >= 120) return { faixa: "elevada", rotulo: "Limítrofe", chip: ESTILO_NIVEL.atencao.chip };
+  if (sistolica < 90 || diastolica < 60) return { faixa: "baixa", rotulo: "Baixa", chip: ESTILO_NIVEL.info.chip, alerta: { nivel: "info", nota: "Pressão baixa: atenção a tontura ao levantar da cadeira." } };
+  return { faixa: "normal", rotulo: "Normal", chip: "border-sucesso/30 bg-sucesso/10 text-sucesso" };
+}
+
+/** Alerta gerado pela pressão medida (ou null). */
+export function alertaDaPressao(texto: string): AlertaClinico | null {
+  const pressao = lerPressao(texto);
+  if (!pressao) return null;
+  const classe = classificarPressao(pressao);
+  if (!classe.alerta) return null;
+  return { id: "pressao_arterial", rotulo: `Pressão ${classe.rotulo.toLowerCase()}`, nota: classe.alerta.nota, nivel: classe.alerta.nivel, detalhe: `${pressao.sistolica}/${pressao.diastolica} mmHg` };
+}

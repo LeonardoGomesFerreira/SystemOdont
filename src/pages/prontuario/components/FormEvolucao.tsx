@@ -4,7 +4,7 @@ import { CalendarDays, Check, ListChecks, Plus, Save, Search, Stethoscope, X } f
 import { CampoTexto } from "@/components/ui/CampoTexto";
 import { IconeDente } from "@/components/ui/IconeDente";
 import { CONDICAO_POR_ID, letraDaFace, nomeDoDente } from "@/constants/odontograma";
-import { descreverMarcacao, definirEstado, ordenarMarcacoes } from "@/pages/odontograma/marcacoes";
+import { descreverMarcacao, definirEstado, lancarProcedimentos, ordenarMarcacoes } from "@/pages/odontograma/marcacoes";
 import { atualizarEvolucao, criarEvolucao, type Evolucao } from "@/services/evolucoes.service";
 import { salvarOdontograma, type Marcacao } from "@/services/odontogramas.service";
 import type { Paciente } from "@/services/pacientes.service";
@@ -47,6 +47,8 @@ export function FormEvolucao({ paciente, evolucao, aoFechar, aoSalvo }: FormEvol
   const [busca, setBusca] = useState("");
   const [textoDentes, setTextoDentes] = useState("");
   const [concluir, setConcluir] = useState<Set<string>>(new Set());
+  /** Os procedimentos desta evolução também vão para o odontograma (como feitos, na data). */
+  const [lancar, setLancar] = useState(true);
   const [erro, setErro] = useState("");
 
   const aFazer = useMemo(
@@ -95,7 +97,7 @@ export function FormEvolucao({ paciente, evolucao, aoFechar, aoSalvo }: FormEvol
   function salvar() {
     const itens = aFazer.filter((marcacao) => concluir.has(marcacao.id));
     const todosProcedimentos = [...procedimentos, ...itens.map(descrever)];
-    const todosDentes = [...new Set([...dentes, ...itens.map((marcacao) => marcacao.dente)])].sort((a, b) => a - b);
+    const todosDentes = [...new Set([...dentes, ...itens.map((marcacao) => marcacao.dente).filter((dente) => dente > 0)])].sort((a, b) => a - b);
     if (todosProcedimentos.length === 0 && !descricao.trim()) {
       setErro("Escolha um procedimento ou escreva o que foi feito.");
       return;
@@ -114,16 +116,29 @@ export function FormEvolucao({ paciente, evolucao, aoFechar, aoSalvo }: FormEvol
     const { evolucao: criada, gravacao } = criarEvolucao({ ...dados, origem: "manual" });
     gravacao.catch((falha: unknown) => notificar.falha(falha, "Não consegui salvar a evolução"));
 
-    // Itens do plano marcados aqui viram "feito" no odontograma
-    if (itens.length > 0 && odontograma) {
-      const { pacienteId, pacienteNome, denticao, notas, observacoes } = odontograma;
-      salvarOdontograma({ pacienteId, pacienteNome, denticao, notas, observacoes, marcacoes: definirEstado(odontograma.marcacoes, new Set(itens.map((marcacao) => marcacao.id)), "realizado") }).catch((falha: unknown) =>
+    // Itens do plano marcados aqui viram "feito" no odontograma, e os procedimentos
+    // digitados/escolhidos são lançados como feitos (nos dentes ou na boca toda)
+    const lancados = lancar ? procedimentos : [];
+    if (itens.length > 0 || lancados.length > 0) {
+      const base = odontograma ?? { pacienteId: paciente.id, pacienteNome: paciente.nome, denticao: null, notas: {}, observacoes: "", marcacoes: [] };
+      const concluidas = definirEstado(base.marcacoes, new Set(itens.map((marcacao) => marcacao.id)), "realizado", data);
+      const marcacoes = lancarProcedimentos(
+        concluidas,
+        lancados.map((nome) => ({ nome, servicoId: servicos.find((servico) => semAcento(servico.nome) === semAcento(nome))?.id ?? null })),
+        dentes,
+        data,
+      );
+      salvarOdontograma({ pacienteId: paciente.id, pacienteNome: paciente.nome, denticao: base.denticao, notas: base.notas, observacoes: base.observacoes, marcacoes }).catch((falha: unknown) =>
         notificar.falha(falha, "Não consegui atualizar o odontograma"),
       );
     }
 
+    const partes = [
+      itens.length > 0 && `${itens.length} ${itens.length === 1 ? "item concluído" : "itens concluídos"}`,
+      lancados.length > 0 && `${lancados.length} ${lancados.length === 1 ? "procedimento lançado" : "procedimentos lançados"}`,
+    ].filter(Boolean);
     notificar.sucesso("Evolução registrada", {
-      descricao: itens.length > 0 ? `${itens.length} ${itens.length === 1 ? "item concluído" : "itens concluídos"} no odontograma` : paciente.nome,
+      descricao: partes.length ? `${partes.join(" e ")} no odontograma` : paciente.nome,
       icone: Stethoscope,
     });
     aoSalvo(criada.id);
@@ -233,13 +248,13 @@ export function FormEvolucao({ paciente, evolucao, aoFechar, aoSalvo }: FormEvol
                     type="button"
                     onClick={() => alternarItem(marcacao)}
                     aria-pressed={marcado}
-                    title={nomeDoDente(marcacao.dente)}
+                    title={nomeDoDente(marcacao.dente, marcacao.regiao ?? "boca")}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[12.5px] font-semibold transition",
-                      marcado ? "border-info/40 bg-info/12 text-info" : "border-perigo/30 bg-perigo/6 text-texto-suave hover:border-perigo/50 hover:text-texto",
+                      marcado ? "border-estado-feito/40 bg-estado-feito/12 text-estado-feito" : "border-estado-fazer/30 bg-estado-fazer/6 text-texto-suave hover:border-estado-fazer/55 hover:text-texto",
                     )}
                   >
-                    {marcado ? <Check className="size-3.5" strokeWidth={3} /> : <Icone className="size-3.5 text-perigo" />}
+                    {marcado ? <Check className="size-3.5" strokeWidth={3} /> : <Icone className="size-3.5 text-estado-fazer" />}
                     {descrever(marcacao)}
                   </button>
                 );
@@ -282,6 +297,33 @@ export function FormEvolucao({ paciente, evolucao, aoFechar, aoSalvo }: FormEvol
             />
           </div>
         </div>
+
+        {/* Lançar no odontograma */}
+        {!evolucao && procedimentos.length > 0 && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={lancar}
+            onClick={() => setLancar((atual) => !atual)}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition",
+              lancar ? "border-estado-feito/35 bg-estado-feito/8" : "border-borda bg-white/2 hover:border-borda-forte",
+            )}
+          >
+            <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", lancar ? "bg-estado-feito/15 text-estado-feito" : "bg-white/6 text-texto-apagado")}>
+              <IconeDente className="size-4.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={cn("block text-[13px] font-semibold", lancar ? "text-texto" : "text-texto-suave")}>Lançar no odontograma como feito</span>
+              <span className="block truncate text-[12px] text-texto-apagado">
+                {procedimentos.length === 1 ? procedimentos[0] : `${procedimentos.length} procedimentos`} · {dentes.length ? `${dentes.length === 1 ? "dente" : "dentes"} ${dentes.join(", ")}` : "boca toda (informe os dentes, se for o caso)"}
+              </span>
+            </span>
+            <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors", lancar ? "bg-estado-feito" : "bg-white/15")}>
+              <motion.span layout transition={{ duration: 0.2, ease: SUAVE }} className={cn("absolute top-0.5 size-4 rounded-full bg-white", lancar ? "right-0.5" : "left-0.5")} />
+            </span>
+          </button>
+        )}
 
         <CampoTexto
           rotulo="Descrição do atendimento"

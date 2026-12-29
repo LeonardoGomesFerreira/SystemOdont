@@ -3,28 +3,39 @@
  *
  * Cada paciente tem UM odontograma, com a lista de marcações:
  *   { dente: 16, condicao: "carie", faces: ["O", "M"], estado: "planejado" }
+ *   { dente: 0, regiao: "boca", condicao: "limpeza", estado: "realizado" }
+ *   { dente: 36, condicao: "procedimento", procedimento: "Gengivectomia", servicoId: "..." }
  *
  * As funções não esperam o servidor: a tela atualiza na hora (até sem
  * internet) e o Firestore sincroniza sozinho.
  */
 import { doc, serverTimestamp, type Timestamp } from "firebase/firestore";
 import { setDoc, writeBatch } from "@/services/firebase/gravacao";
-import { CONDICAO_POR_ID, FACES, type CondicaoId, type Denticao, type Estado, type Face } from "@/constants/odontograma";
+import { CONDICAO_POR_ID, FACES, type CondicaoId, type Denticao, type Estado, type Face, type Regiao } from "@/constants/odontograma";
 import { db } from "@/services/firebase/conexao";
 import { minhaColecao } from "@/services/firebase/dados";
 
 export interface Marcacao {
   id: string;
+  /** Número FDI do dente · 0 = procedimento geral (boca toda / arcada, ver `regiao`). */
   dente: number;
+  /** Só no dente 0: boca toda, arcada superior ou inferior. */
+  regiao: Regiao | null;
   condicao: CondicaoId;
+  /** Nome do procedimento (quando condicao = "procedimento"). */
+  procedimento: string;
+  /** Serviço do catálogo de onde veio o procedimento (ou null se foi digitado). */
+  servicoId: string | null;
   /** Faces marcadas (vazio = o dente inteiro). */
   faces: Face[];
   estado: Estado;
   observacao: string;
   /** "AAAA-MM-DD" */
   criadaEm: string;
-  /** "AAAA-MM-DD" quando foi marcada como feita. */
+  /** "AAAA-MM-DD" quando foi feita (pode ser uma data antiga: tratamento anterior). */
   realizadaEm: string;
+  /** Feito em outro consultório (lançado como histórico do paciente). */
+  externo: boolean;
 }
 
 export interface Odontograma {
@@ -46,20 +57,41 @@ const COLECAO = "odontogramas";
 
 const texto = (valor: unknown) => (typeof valor === "string" ? valor : "");
 
+/**
+ * Marcações das versões antigas:
+ *   "coroa"   → agora é "prótese" (mesmo desenho)
+ *   "fratura" → vira um procedimento com o nome "Fratura" (nada se perde)
+ */
+function condicaoDe(bruta: unknown): { condicao: CondicaoId; procedimento?: string } | null {
+  if (bruta === "coroa") return { condicao: "protese" };
+  if (bruta === "fratura") return { condicao: "procedimento", procedimento: "Fratura" };
+  return CONDICAO_POR_ID.has(bruta as CondicaoId) ? { condicao: bruta as CondicaoId } : null;
+}
+
+const REGIOES_VALIDAS: Regiao[] = ["boca", "superior", "inferior"];
+
 export function lerOdontograma(id: string, dados: Record<string, unknown>): Odontograma {
   const brutas = Array.isArray(dados.marcacoes) ? (dados.marcacoes as Record<string, unknown>[]) : [];
-  const marcacoes: Marcacao[] = brutas
-    .filter((item) => typeof item.dente === "number" && CONDICAO_POR_ID.has(item.condicao as CondicaoId))
-    .map((item, indice) => ({
+  const marcacoes: Marcacao[] = [];
+  brutas.forEach((item, indice) => {
+    const tipo = condicaoDe(item.condicao);
+    if (typeof item.dente !== "number" || !tipo) return;
+    const dente = item.dente;
+    marcacoes.push({
       id: texto(item.id) || `m${indice}`,
-      dente: item.dente as number,
-      condicao: item.condicao as CondicaoId,
+      dente,
+      regiao: dente === 0 ? (REGIOES_VALIDAS.includes(item.regiao as Regiao) ? (item.regiao as Regiao) : "boca") : null,
+      condicao: tipo.condicao,
+      procedimento: tipo.procedimento ?? texto(item.procedimento),
+      servicoId: texto(item.servicoId) || null,
       faces: Array.isArray(item.faces) ? (item.faces as string[]).filter((face): face is Face => FACES.includes(face as Face)) : [],
       estado: item.estado === "realizado" ? "realizado" : "planejado",
       observacao: texto(item.observacao),
       criadaEm: texto(item.criadaEm),
       realizadaEm: texto(item.realizadaEm),
-    }));
+      externo: item.externo === true,
+    });
+  });
 
   const notas: Record<string, string> = {};
   for (const [dente, nota] of Object.entries((dados.notas ?? {}) as Record<string, unknown>)) if (typeof nota === "string" && nota.trim()) notas[dente] = nota;

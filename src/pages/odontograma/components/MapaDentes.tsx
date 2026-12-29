@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Sprout } from "lucide-react";
+import { NotebookPen } from "lucide-react";
 import {
+  COR_CONDICAO,
   CONDICAO_POR_ID,
+  CONDICOES,
   ESTADOS,
+  TRACEJADO_A_FAZER,
   ehSuperior,
   facesNaTela,
-  idadeDeErupcao,
   letraDaFace,
   nomeDaFace,
   nomeDoDente,
-  textoDaIdade,
   tipoDoDente,
   type CondicaoId,
   type Estado,
@@ -22,13 +23,12 @@ import {
 import type { Marcacao } from "@/services/odontogramas.service";
 import { cn } from "@/utils/classes";
 import { estilo } from "@/utils/estilo";
-import { marcacaoDaFace, marcacoesDoDente, ORDEM_FACES } from "../marcacoes";
+import { marcacaoDaFace, marcacoesDoDente, nomeDaMarcacao, ORDEM_FACES } from "../marcacoes";
 
 /* ---------- Medidas do desenho (unidades do SVG; ele escala sozinho) ---------- */
 const CELULA = 50;
 const NUMERO = 16;
 const ANATOMIA = 58; // dente desenhado (raiz + coroa)
-const CERVICAL = 34; // onde a raiz encontra a coroa, dentro do desenho
 const ESPACO = 6;
 const COROA = 32; // quadradinho das 5 faces
 const MEIO = 18;
@@ -85,10 +85,9 @@ interface CoroaProps {
   aoFace: (face: Face, inicio: boolean) => void;
   pintando?: () => boolean;
   comLetras?: boolean;
-  futuro?: boolean;
 }
 
-export function Coroa({ dente, marcacoes, ferramenta, estado, aoFace, pintando, comLetras = false, futuro = false }: CoroaProps) {
+export function Coroa({ dente, marcacoes, ferramenta, estado, aoFace, pintando, comLetras = false }: CoroaProps) {
   const posicoes = facesNaTela(dente);
   const pintaFace = ferramenta !== null && CONDICAO_POR_ID.get(ferramenta)?.alvo === "face";
   const ausente = marcacoesDoDente(marcacoes, dente).some((marcacao) => marcacao.condicao === "ausente");
@@ -109,16 +108,15 @@ export function Coroa({ dente, marcacoes, ferramenta, estado, aoFace, pintando, 
           <g key={face}>
             <polygon
               points={pontos}
-              fill={marcacao?.condicao === "selante" ? `url(#hachura-${marcacao.estado})` : undefined}
+              // Feito = cheio na cor da condição · a fazer = listrado na mesma cor
+              fill={marcacao?.estado === "planejado" ? `url(#hachura-${marcacao.condicao})` : undefined}
               className={cn(
                 "stroke-borda-forte transition-[fill,opacity] duration-150",
-                marcacao ? marcacao.condicao !== "selante" && ESTADOS[marcacao.estado].preenchimento : futuro ? "fill-transparent" : "fill-white/4",
-                marcacao?.condicao === "restauracao" && "opacity-75",
-                !ausente && pintaFace && (estado === "planejado" ? "cursor-crosshair hover:fill-perigo/50" : "cursor-crosshair hover:fill-info/50"),
+                marcacao ? marcacao.estado === "realizado" && COR_CONDICAO[marcacao.condicao].preenchimento : "fill-white/4",
+                !ausente && pintaFace && cn("cursor-crosshair", ferramenta && (estado === "planejado" ? "hover:opacity-70" : "hover:fill-white/25")),
                 !ausente && !pintaFace && "hover:fill-white/12",
               )}
               strokeWidth={0.8}
-              strokeDasharray={futuro ? "2 2" : undefined}
               onPointerDown={(evento) => {
                 if (!pintaFace || evento.button !== 0) return;
                 evento.stopPropagation();
@@ -129,7 +127,7 @@ export function Coroa({ dente, marcacoes, ferramenta, estado, aoFace, pintando, 
                 if (pintaFace && pintando?.()) aoFace(face, false);
               }}
             >
-              <title>{`${nomeDaFace(face, dente)}${marcacao ? ` — ${CONDICAO_POR_ID.get(marcacao.condicao)?.nome} (${ESTADOS[marcacao.estado].curto.toLowerCase()})` : ""}`}</title>
+              <title>{`${nomeDaFace(face, dente)}${marcacao ? ` — ${nomeDaMarcacao(marcacao)} (${ESTADOS[marcacao.estado].curto.toLowerCase()})` : ""}`}</title>
             </polygon>
             {comLetras && (
               <text x={letra[0]} y={letra[1]} textAnchor="middle" dominantBaseline="central" className={cn("pointer-events-none text-[5px] font-bold", marcacao ? "fill-white" : "fill-texto-apagado")}>
@@ -139,22 +137,22 @@ export function Coroa({ dente, marcacoes, ferramenta, estado, aoFace, pintando, 
           </g>
         );
       })}
-      <rect width={36} height={36} rx={6} className="pointer-events-none fill-none stroke-borda-forte" strokeWidth={1.2} strokeDasharray={futuro ? "3 3" : undefined} />
+      <rect width={36} height={36} rx={6} className="pointer-events-none fill-none stroke-borda-forte" strokeWidth={1.2} />
     </g>
   );
 }
 
-/** Peças compartilhadas pelo SVG (recorte arredondado e hachuras do selante). */
+/** Peças compartilhadas pelo SVG: recorte arredondado e o listrado "a fazer" de cada condição. */
 export function DefinicoesSvg() {
   return (
     <defs>
       <clipPath id="recorte-coroa" clipPathUnits="userSpaceOnUse">
         <rect width={36} height={36} rx={6} />
       </clipPath>
-      {(["planejado", "realizado"] as const).map((estado) => (
-        <pattern key={estado} id={`hachura-${estado}`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      {CONDICOES.filter((condicao) => condicao.alvo === "face").map((condicao) => (
+        <pattern key={condicao.id} id={`hachura-${condicao.id}`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="4" height="4" className="fill-white/4" />
-          <line x1="0" y1="0" x2="0" y2="4" strokeWidth="2.2" className={ESTADOS[estado].traco} />
+          <line x1="0" y1="0" x2="0" y2="4" strokeWidth="2.2" className={COR_CONDICAO[condicao.id].traco} />
         </pattern>
       ))}
     </defs>
@@ -162,43 +160,71 @@ export function DefinicoesSvg() {
 }
 
 /** Desenho anatômico pequeno (usado também na legenda e no painel). */
-export function DenteAnatomico({ dente, marcacoes, futuro = false }: { dente: number; marcacoes: Marcacao[]; futuro?: boolean }) {
+export function DenteAnatomico({ dente, marcacoes }: { dente: number; marcacoes: Marcacao[] }) {
   const tipo = tipoDoDente(dente);
   const desenho = ANATOMICO[tipo];
   const doDente = marcacoesDoDente(marcacoes, dente);
   const tem = (condicao: CondicaoId) => doDente.find((marcacao) => marcacao.condicao === condicao) ?? null;
   const implante = tem("implante");
   const canal = tem("canal");
-  const coroa = tem("coroa");
-  const fratura = tem("fratura");
+  // Prótese usa o desenho da coroa
+  const coroa = tem("protese");
   const ausente = tem("ausente");
-  // Bolinha na coroa quando alguma face tem marcação (vermelho ganha do azul)
+  // Bolinha na coroa quando alguma face tem marcação (o que falta fazer aparece primeiro)
   const naFace = doDente.filter((marcacao) => CONDICAO_POR_ID.get(marcacao.condicao)?.alvo === "face");
-  const corFace = naFace.some((marcacao) => marcacao.estado === "planejado") ? "planejado" : naFace.length ? "realizado" : null;
-  const tracejado = futuro || ausente ? "3 2.5" : undefined;
+  const destaqueFace = naFace.find((marcacao) => marcacao.estado === "planejado") ?? naFace[0] ?? null;
+  const aFazer = (marcacao: Marcacao) => (marcacao.estado === "planejado" ? TRACEJADO_A_FAZER : undefined);
+  const tracejado = ausente ? "3 2.5" : undefined;
 
   return (
-    <g className={cn("transition-opacity", (ausente || futuro) && "opacity-35")}>
+    <g className={cn("transition-opacity", ausente && "opacity-35")}>
       {implante ? (
         <>
-          <path d="M13 34 L13 7 L18 2 L23 7 L23 34" className={cn("fill-none", ESTADOS[implante.estado].traco)} strokeWidth={2} strokeLinejoin="round" />
-          <path d="M10.5 11 H25.5 M10.5 17 H25.5 M10.5 23 H25.5 M10.5 29 H25.5" className={ESTADOS[implante.estado].traco} strokeWidth={1.8} strokeLinecap="round" />
+          <path d="M13 34 L13 7 L18 2 L23 7 L23 34" className={cn("fill-none", COR_CONDICAO.implante.traco)} strokeWidth={2} strokeLinejoin="round" strokeDasharray={aFazer(implante)} />
+          <path d="M10.5 11 H25.5 M10.5 17 H25.5 M10.5 23 H25.5 M10.5 29 H25.5" className={COR_CONDICAO.implante.traco} strokeWidth={1.8} strokeLinecap="round" strokeDasharray={aFazer(implante)} />
         </>
       ) : (
         <path d={desenho.raiz} className="fill-white/4 stroke-borda-forte transition-colors group-hover:fill-white/7" strokeWidth={1} strokeDasharray={tracejado} />
       )}
-      {canal && !implante && <path d={desenho.canal} className={ESTADOS[canal.estado].traco} strokeWidth={3} strokeLinecap="round" />}
+      {canal && !implante && <path d={desenho.canal} className={COR_CONDICAO.canal.traco} strokeWidth={3} strokeLinecap="round" strokeDasharray={aFazer(canal)} />}
       <path
         d={desenho.coroa}
         className={cn(
           "transition-colors",
-          coroa ? cn(ESTADOS[coroa.estado].traco, coroa.estado === "planejado" ? "fill-perigo/35" : "fill-info/35") : "fill-white/9 stroke-borda-forte group-hover:fill-white/14",
+          coroa ? cn(COR_CONDICAO.protese.traco, coroa.estado === "planejado" ? "fill-white/9" : COR_CONDICAO.protese.claro) : "fill-white/9 stroke-borda-forte group-hover:fill-white/14",
         )}
         strokeWidth={coroa ? 2 : 1}
-        strokeDasharray={tracejado}
+        strokeDasharray={coroa ? aFazer(coroa) : tracejado}
       />
-      {corFace && <circle cx={18} cy={46} r={3.2} className={ESTADOS[corFace].preenchimento} />}
-      {fratura && <path d="M7 42 L13 48 L18 40 L23 49 L29 43" className={cn("fill-none", ESTADOS[fratura.estado].traco)} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />}
+      {destaqueFace && (
+        <circle
+          cx={18}
+          cy={46}
+          r={3.2}
+          className={cn(COR_CONDICAO[destaqueFace.condicao].traco, destaqueFace.estado === "realizado" ? COR_CONDICAO[destaqueFace.condicao].preenchimento : "fill-none")}
+          strokeWidth={destaqueFace.estado === "realizado" ? 0 : 1.4}
+        />
+      )}
+    </g>
+  );
+}
+
+/** Ponto do estado: amarelo piscando (a fazer) ou verde (feito), com um halo que pulsa. */
+export function PontoEstado({ x, y, estado, raio = 2.8 }: { x: number; y: number; estado: Estado; raio?: number }) {
+  return (
+    <g className="pointer-events-none">
+      <title>{estado === "planejado" ? "Tem algo a fazer" : "Tudo feito"}</title>
+      <circle
+        cx={x}
+        cy={y}
+        r={raio}
+        className={cn(
+          ESTADOS[estado].preenchimento,
+          "origin-center [transform-box:fill-box]",
+          estado === "planejado" ? "opacity-75 motion-safe:animate-ping" : "opacity-50 motion-safe:animate-[ping_2.6s_cubic-bezier(0,0,0.2,1)_infinite]",
+        )}
+      />
+      <circle cx={x} cy={y} r={raio} className={ESTADOS[estado].preenchimento} />
     </g>
   );
 }
@@ -209,7 +235,6 @@ export function DenteAnatomico({ dente, marcacoes, futuro = false }: { dente: nu
 
 interface DenteProps {
   dente: number;
-  futuro: boolean;
   x: number;
   y: number;
   selecionado: boolean;
@@ -225,24 +250,30 @@ interface DenteProps {
 }
 
 function Dente(props: DenteProps) {
-  const { dente, futuro, x, y, selecionado, temNota, marcacoes, ferramenta, estado, pintando, aoComecarPintura, aoPintar, aoSelecionar, aoPassar } = props;
+  const { dente, x, y, selecionado, temNota, marcacoes, ferramenta, estado, pintando, aoComecarPintura, aoPintar, aoSelecionar, aoPassar } = props;
   const superior = ehSuperior(dente);
   const doDente = marcacoesDoDente(marcacoes, dente);
   const tem = (condicao: CondicaoId) => doDente.find((marcacao) => marcacao.condicao === condicao) ?? null;
-  const pintaDente = ferramenta !== null && CONDICAO_POR_ID.get(ferramenta)?.alvo === "dente";
+  const alvo = ferramenta !== null ? CONDICAO_POR_ID.get(ferramenta)?.alvo : null;
+  // Condições do dente inteiro e procedimentos dos Serviços se marcam clicando no dente
+  const pintaDente = alvo === "dente" || alvo === "livre";
 
   const centro = x + CELULA / 2;
   const yAnatomia = superior ? y + NUMERO : y + COROA + ESPACO;
   const yCoroa = superior ? y + NUMERO + ANATOMIA + ESPACO : y;
   const yNumero = superior ? y + 8 : y + COROA + ESPACO + ANATOMIA + 9;
   const transformaAnatomia = superior ? `translate(${centro - 18} ${yAnatomia})` : `translate(${centro - 18} ${yAnatomia + ANATOMIA}) scale(1 -1)`;
-  const yCervical = superior ? yAnatomia + CERVICAL : yAnatomia + ANATOMIA - CERVICAL;
 
   const extracao = tem("extracao");
-  const protese = tem("protese");
+  // Procedimentos dos Serviços: quadradinho com "+" ao lado do número (cheio = feito, contorno = a fazer)
+  const procedimentos = doDente.filter((marcacao) => marcacao.condicao === "procedimento");
+  const corProcedimento = procedimentos.some((marcacao) => marcacao.estado === "planejado") ? "planejado" : procedimentos.length ? "realizado" : null;
+  const corDoProcedimento = COR_CONDICAO.procedimento;
 
-  const aFazer = doDente.some((marcacao) => marcacao.estado === "planejado" && !CONDICAO_POR_ID.get(marcacao.condicao)?.semEstado);
-  const corNumero = selecionado ? "fill-ouro" : aFazer ? "fill-perigo" : doDente.length ? "fill-info" : futuro ? "fill-texto-apagado" : "fill-texto-suave";
+  // Estado do dente: ponto AMARELO piscando = tem algo a fazer · VERDE = tudo feito
+  const comEstado = doDente.filter((marcacao) => !CONDICAO_POR_ID.get(marcacao.condicao)?.semEstado);
+  const status = comEstado.some((marcacao) => marcacao.estado === "planejado") ? "planejado" : comEstado.length ? "realizado" : null;
+  const corNumero = selecionado ? "fill-ouro" : doDente.length ? "fill-texto" : "fill-texto-suave";
 
   const topoDoDesenho = superior ? y + NUMERO : y;
   const fundoDoDesenho = superior ? y + ALTURA_FILEIRA : y + COROA + ESPACO + ANATOMIA;
@@ -265,7 +296,7 @@ function Dente(props: DenteProps) {
     <g
       role="button"
       tabIndex={0}
-      aria-label={`Dente ${dente}, ${nomeDoDente(dente)}${futuro ? ", ainda não nasceu" : ""}`}
+      aria-label={`Dente ${dente}, ${nomeDoDente(dente)}`}
       aria-pressed={selecionado}
       onClick={() => aoSelecionar(dente)}
       onPointerDown={aoApertar}
@@ -300,25 +331,49 @@ function Dente(props: DenteProps) {
       <text x={centro} y={yNumero} textAnchor="middle" dominantBaseline="central" className={cn("text-[11px] font-bold tabular-nums transition-colors", corNumero)}>
         {dente}
       </text>
-      {temNota && <circle cx={x + CELULA - 9} cy={yNumero} r={2.6} className="fill-ouro" />}
-      {futuro && <circle cx={x + 9} cy={yNumero} r={2.6} className="fill-sucesso/70" />}
+      {status && <PontoEstado x={x + 9} y={yNumero} estado={status} />}
+      {temNota && (
+        <g className="stroke-texto-suave" strokeWidth={0.9} strokeLinecap="round">
+          <title>Tem observação</title>
+          <rect x={x + CELULA - 12.5} y={yNumero - 4} width={7} height={8} rx={1.4} className="fill-white/8" />
+          <path d={`M${x + CELULA - 10.8} ${yNumero - 1.6} H${x + CELULA - 7.2} M${x + CELULA - 10.8} ${yNumero + 0.4} H${x + CELULA - 7.2} M${x + CELULA - 10.8} ${yNumero + 2.2} H${x + CELULA - 8.6}`} />
+        </g>
+      )}
+
+      {/* Procedimento dos Serviços: quadradinho com "+" ao lado das faces */}
+      {corProcedimento && (
+        <g>
+          <title>{procedimentos.map(nomeDaMarcacao).join(" · ")}</title>
+          <rect
+            x={x + CELULA - 8.6}
+            y={yCoroa + COROA / 2 - 3.6}
+            width={7.2}
+            height={7.2}
+            rx={2}
+            className={cn(corDoProcedimento.traco, corProcedimento === "realizado" ? corDoProcedimento.preenchimento : "fill-none")}
+            strokeWidth={corProcedimento === "realizado" ? 0 : 1.1}
+          />
+          <path
+            d={`M${x + CELULA - 5} ${yCoroa + COROA / 2 - 2} V${yCoroa + COROA / 2 + 2} M${x + CELULA - 7} ${yCoroa + COROA / 2} H${x + CELULA - 3}`}
+            className={corProcedimento === "realizado" ? "stroke-white" : corDoProcedimento.traco}
+            strokeWidth={1.2}
+            strokeLinecap="round"
+          />
+        </g>
+      )}
 
       {/* Desenho anatômico */}
       <g transform={transformaAnatomia}>
-        <DenteAnatomico dente={dente} marcacoes={marcacoes} futuro={futuro} />
+        <DenteAnatomico dente={dente} marcacoes={marcacoes} />
       </g>
 
-      {/* Prótese / ponte: barra ligando aos vizinhos na altura do colo */}
-      {protese && <line x1={x - 1} x2={x + CELULA + 1} y1={yCervical} y2={yCervical} className={ESTADOS[protese.estado].traco} strokeWidth={3.5} strokeLinecap="round" />}
-
       {/* As 5 faces */}
-      <g transform={`translate(${centro - COROA / 2} ${yCoroa}) scale(${COROA / 36})`} className={cn(futuro && "opacity-45")}>
+      <g transform={`translate(${centro - COROA / 2} ${yCoroa}) scale(${COROA / 36})`}>
         <Coroa
           dente={dente}
           marcacoes={marcacoes}
           ferramenta={ferramenta}
           estado={estado}
-          futuro={futuro}
           pintando={pintando}
           aoFace={(face, inicio) => {
             if (inicio) aoComecarPintura();
@@ -331,9 +386,10 @@ function Dente(props: DenteProps) {
       {extracao && (
         <path
           d={`M${centro - 16} ${topoDoDesenho + 2} L${centro + 16} ${fundoDoDesenho - 2} M${centro + 16} ${topoDoDesenho + 2} L${centro - 16} ${fundoDoDesenho - 2}`}
-          className={cn("pointer-events-none", ESTADOS[extracao.estado].traco)}
+          className={cn("pointer-events-none", COR_CONDICAO.extracao.traco)}
           strokeWidth={3.5}
           strokeLinecap="round"
+          strokeDasharray={extracao.estado === "planejado" ? "6 4" : undefined}
         />
       )}
     </g>
@@ -346,7 +402,6 @@ function Dente(props: DenteProps) {
 
 interface Dica {
   dente: number;
-  futuro: boolean;
   x: number;
   y: number;
   embaixo: boolean;
@@ -370,19 +425,14 @@ function DicaDente({ dica, marcacoes, nota }: { dica: Dica; marcacoes: Marcacao[
         <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-ouro/35 bg-ouro/10 text-[13px] font-bold text-ouro tabular-nums">{dica.dente}</span>
         <p className="text-[12.5px] leading-snug font-semibold">{nomeDoDente(dica.dente)}</p>
       </div>
-      {dica.futuro && (
-        <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-sucesso/10 px-2 py-1 text-[11.5px] text-sucesso">
-          <Sprout className="size-3.5 shrink-0" /> Ainda não nasceu · costuma nascer com {textoDaIdade(idadeDeErupcao(dica.dente))}
-        </p>
-      )}
       {doDente.length > 0 ? (
         <ul className="mt-2 space-y-1">
           {doDente.map((marcacao) => {
             const faces = ORDEM_FACES.filter((face) => marcacao.faces.includes(face)).map((face) => letraDaFace(face, dica.dente));
             return (
               <li key={marcacao.id} className="flex items-center gap-2 text-[12px]">
-                <span className={cn("size-2 shrink-0 rounded-full", marcacao.estado === "planejado" ? "bg-perigo" : "bg-info")} />
-                <span className="font-medium">{CONDICAO_POR_ID.get(marcacao.condicao)?.nome}</span>
+                <span className={cn("size-2 shrink-0 rounded-full", COR_CONDICAO[marcacao.condicao].ponto)} />
+                <span className="truncate font-medium">{nomeDaMarcacao(marcacao)}</span>
                 {faces.length > 0 && <span className="font-mono text-[11px] text-texto-suave">{faces.join("")}</span>}
                 <span className={cn("ml-auto text-[10.5px] font-semibold", ESTADOS[marcacao.estado].texto)}>{ESTADOS[marcacao.estado].curto}</span>
               </li>
@@ -390,9 +440,16 @@ function DicaDente({ dica, marcacoes, nota }: { dica: Dica; marcacoes: Marcacao[
           })}
         </ul>
       ) : (
-        !dica.futuro && <p className="mt-2 text-[11.5px] text-sucesso">Hígido — nada marcado</p>
+        <p className="mt-2 text-[11.5px] text-sucesso">Hígido — nada marcado</p>
       )}
-      {nota && <p className="mt-2 border-t border-borda pt-2 text-[11.5px] text-texto-suave">📝 {nota}</p>}
+      {nota && (
+        <p className="mt-2 flex gap-1.5 border-t border-borda pt-2 text-[11.5px] text-texto-suave">
+          <NotebookPen className="mt-0.5 size-3.5 shrink-0 text-ouro" />
+          <span>
+            <b className="font-semibold text-texto">Observação:</b> {nota}
+          </span>
+        </p>
+      )}
     </motion.div>,
     document.body,
   );
@@ -442,11 +499,11 @@ export function MapaDentes({ fileiras, marcacoes, notas, selecionado, ferramenta
   const altura = cursor + 10;
   const xMeio = MARGEM + 8 * CELULA + MEIO / 2;
 
-  function passar(dente: number | null, elemento?: SVGGElement, futuro = false) {
+  function passar(dente: number | null, elemento?: SVGGElement) {
     if (dente === null || !elemento) return setDica(null);
     const caixa = elemento.getBoundingClientRect();
     const embaixo = caixa.top < 240;
-    setDica({ dente, futuro, x: caixa.left + caixa.width / 2, y: embaixo ? caixa.bottom + 8 : caixa.top - 8, embaixo });
+    setDica({ dente, x: caixa.left + caixa.width / 2, y: embaixo ? caixa.bottom + 8 : caixa.top - 8, embaixo });
   }
 
   return (
@@ -486,7 +543,6 @@ export function MapaDentes({ fileiras, marcacoes, notas, selecionado, ferramenta
                 <Dente
                   key={vaga.dente}
                   dente={vaga.dente}
-                  futuro={vaga.futuro}
                   x={x}
                   y={fileira.y}
                   selecionado={selecionado === vaga.dente}
@@ -501,7 +557,7 @@ export function MapaDentes({ fileiras, marcacoes, notas, selecionado, ferramenta
                   }}
                   aoPintar={aoPintar}
                   aoSelecionar={aoSelecionar}
-                  aoPassar={(dente, elemento) => passar(dente, elemento, vaga.futuro)}
+                  aoPassar={(dente, elemento) => passar(dente, elemento)}
                 />
               );
             })}

@@ -93,14 +93,14 @@ export function AbaResumo({ paciente, aoAba }: AbaResumoProps) {
           </span>
           <div className="min-w-0 flex-1 text-[13px]">
             <p>
-              <b className="text-perigo tabular-nums">{totais.aFazer}</b> <span className="text-texto-suave">a fazer</span> · <b className="text-info tabular-nums">{totais.feitos}</b>{" "}
+              <b className="text-estado-fazer tabular-nums">{totais.aFazer}</b> <span className="text-texto-suave">a fazer</span> · <b className="text-estado-feito tabular-nums">{totais.feitos}</b>{" "}
               <span className="text-texto-suave">feitos</span>
             </p>
             {proximosItens.length > 0 ? (
               <ul className="mt-2 space-y-1">
                 {proximosItens.map((marcacao) => (
-                  <li key={marcacao.id} className="flex items-center gap-2 truncate text-[12.5px] text-texto-suave" title={nomeDoDente(marcacao.dente)}>
-                    <span className="size-1.5 shrink-0 rounded-full bg-perigo" />
+                  <li key={marcacao.id} className="flex items-center gap-2 truncate text-[12.5px] text-texto-suave" title={nomeDoDente(marcacao.dente, marcacao.regiao ?? "boca")}>
+                    <span className="size-1.5 shrink-0 rounded-full bg-estado-fazer" />
                     {descreverMarcacao(marcacao, (face) => letraDaFace(face, marcacao.dente))}
                   </li>
                 ))}

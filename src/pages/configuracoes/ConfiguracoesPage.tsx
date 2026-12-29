@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Building2, DatabaseBackup, Headphones, Info, Palette, Scale, ShieldCheck, Users, UserRound, type LucideIcon } from "lucide-react";
+import { Building2, DatabaseBackup, Headphones, Info, LifeBuoy, Palette, Scale, ShieldCheck, Users, UserRound, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { usePerfil } from "@/stores/perfil.store";
 import { cn } from "@/utils/classes";
 import { ehAdministrador } from "@/services/consultorio.service";
 import { useAuthStore } from "@/stores/auth.store";
+import { AbaAjuda } from "./components/AbaAjuda";
 import { AbaAparencia } from "./components/AbaAparencia";
 import { AbaClinica } from "./components/AbaClinica";
 import { AbaConta } from "./components/AbaConta";
@@ -74,7 +75,7 @@ function useMenuFixo(menu: RefObject<HTMLElement | null>) {
   }, [menu]);
 }
 
-type Aba = "perfil" | "clinica" | "equipe" | "aparencia" | "conta" | "dados" | "privacidade" | "suporte" | "sobre";
+type Aba = "perfil" | "clinica" | "equipe" | "aparencia" | "conta" | "dados" | "privacidade" | "ajuda" | "suporte" | "sobre";
 
 /** soAdministrador: só o dono e os administradores veem a aba. */
 const ABAS: { id: Aba; rotulo: string; detalhe: string; icone: LucideIcon; soAdministrador?: boolean }[] = [
@@ -85,6 +86,7 @@ const ABAS: { id: Aba; rotulo: string; detalhe: string; icone: LucideIcon; soAdm
   { id: "conta", rotulo: "Conta e segurança", detalhe: "E-mail, senha e sair", icone: ShieldCheck },
   { id: "dados", rotulo: "Dados e cópia", detalhe: "Backup e planilhas", icone: DatabaseBackup, soAdministrador: true },
   { id: "privacidade", rotulo: "Privacidade (LGPD)", detalhe: "Termos e registro de acessos", icone: Scale, soAdministrador: true },
+  { id: "ajuda", rotulo: "Ajuda", detalhe: "Guias passo a passo", icone: LifeBuoy },
   { id: "suporte", rotulo: "Suporte", detalhe: "Fale com a gente", icone: Headphones },
   { id: "sobre", rotulo: "Sobre", detalhe: "Versão e recursos", icone: Info },
 ];
@@ -154,6 +156,7 @@ export function ConfiguracoesPage() {
               {aba === "conta" && <AbaConta />}
               {aba === "dados" && <AbaDados />}
               {aba === "privacidade" && <AbaPrivacidade />}
+              {aba === "ajuda" && <AbaAjuda />}
               {aba === "suporte" && <AbaSuporte />}
               {aba === "sobre" && <AbaSobre />}
             </motion.div>

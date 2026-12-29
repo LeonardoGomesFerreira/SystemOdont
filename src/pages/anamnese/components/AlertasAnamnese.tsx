@@ -42,7 +42,7 @@ export function ChipsAlertas({ alertas, maximo = 3, className }: { alertas: Aler
 const TITULOS: Record<NivelAlerta, string> = { critico: "Crítico", atencao: "Atenção", info: "Bom saber" };
 
 /** Lista completa com o lembrete clínico de cada alerta (formulário e ficha). */
-export function ListaAlertas({ alertas, compacta = false }: { alertas: AlertaClinico[]; compacta?: boolean }) {
+export function ListaAlertas({ alertas, compacta = false, aoEscolher }: { alertas: AlertaClinico[]; compacta?: boolean; /** Clicar leva à pergunta. */ aoEscolher?: (id: string) => void }) {
   if (alertas.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-sucesso/25 bg-sucesso/5 px-4 py-6 text-center">
@@ -77,7 +77,16 @@ export function ListaAlertas({ alertas, compacta = false }: { alertas: AlertaCli
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 12, transition: { duration: 0.15 } }}
                   transition={{ duration: 0.25 }}
-                  className={cn("relative overflow-hidden rounded-xl border bg-white/2 py-2 pr-3 pl-3.5", ESTILO_NIVEL[nivel].chip.split(" ")[0])}
+                  className={cn(
+                    "relative overflow-hidden rounded-xl border bg-white/2 py-2 pr-3 pl-3.5",
+                    ESTILO_NIVEL[nivel].chip.split(" ")[0],
+                    aoEscolher && "cursor-pointer transition hover:bg-white/5",
+                  )}
+                  onClick={aoEscolher ? () => aoEscolher(alerta.id) : undefined}
+                  onKeyDown={aoEscolher ? (evento) => (evento.key === "Enter" || evento.key === " ") && (evento.preventDefault(), aoEscolher(alerta.id)) : undefined}
+                  role={aoEscolher ? "button" : undefined}
+                  tabIndex={aoEscolher ? 0 : undefined}
+                  title={aoEscolher ? "Ir para a pergunta" : undefined}
                 >
                   <span className={cn("absolute inset-y-0 left-0 w-1", ESTILO_NIVEL[nivel].ponto)} />
                   <p className="text-[13px] font-semibold text-texto">

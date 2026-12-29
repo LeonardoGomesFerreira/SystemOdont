@@ -8,6 +8,21 @@
 @import "tailwindcss";
 
 @theme {
+  /* Odontograma: estado (amarelo = a fazer, verde = feito) e uma cor para cada condição */
+  --color-estado-fazer: #facc15;
+  --color-estado-feito: #34d399;
+  --color-cond-carie: #f87171;
+  --color-cond-restauracao: #60a5fa;
+  --color-cond-selante: #f9a8d4;
+  --color-cond-endodontia: #a78bfa;
+  --color-cond-protese: #e2e8f0;
+  --color-cond-implante: #22d3ee;
+  --color-cond-ausente: #64748b;
+  --color-cond-extracao: #fb923c;
+  --color-cond-limpeza: #7dd3fc;
+  --color-cond-clareamento: #c7d2fe;
+  --color-cond-procedimento: #e879f9;
+
   /* Fonte */
   --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
 
@@ -140,4 +155,11 @@
     caret-color: var(--color-texto);
     transition: background-color 9999s ease-out 0s;
   }
+}
+
+/* O Edge / WebView2 (app desktop no Windows) coloca um olho próprio nos campos de
+   senha e um "x" nos de texto. O sistema já tem o botão dele: escondemos os do navegador. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
 }

@@ -38,6 +38,21 @@ html.claro {
   --color-ouro-escuro: #7d5c0c;
   --color-ouro-claro: #6a4e09;
 
+  /* Odontograma: cores mais fortes no fundo claro */
+  --color-estado-fazer: #ca8a04;
+  --color-estado-feito: #059669;
+  --color-cond-carie: #dc2626;
+  --color-cond-restauracao: #2563eb;
+  --color-cond-selante: #db2777;
+  --color-cond-endodontia: #7c3aed;
+  --color-cond-protese: #475569;
+  --color-cond-implante: #0891b2;
+  --color-cond-ausente: #94a3b8;
+  --color-cond-extracao: #ea580c;
+  --color-cond-limpeza: #0284c7;
+  --color-cond-clareamento: #4f46e5;
+  --color-cond-procedimento: #c026d3;
+
   /* Cores de estado com contraste para fundo claro */
   --color-ciano: #0b7590;
   --color-sucesso: #047857;

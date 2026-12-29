@@ -36,6 +36,7 @@ import { BackupAutomatico } from "@/components/layout/BackupAutomatico";
 import { AceiteTermos } from "@/components/layout/AceiteTermos";
 import { iniciarRegistroDeAcessos } from "@/services/auditoria.service";
 import { AvisoAtualizacao, BotaoAtualizacao, CentroAtualizacao } from "@/components/layout/Atualizacao";
+import { Assistente, BotaoAjuda } from "@/components/guia/Assistente";
 import { sair } from "@/services/auth.service";
 import { ehAdministrador, NOME_PAPEL } from "@/services/consultorio.service";
 import { useAuthStore } from "@/stores/auth.store";
@@ -640,7 +641,7 @@ const ITEM_CONTA =
 function MenuConta({ nome, email, foto, aoPedirSaida }: PropriedadesConta) {
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="flex items-center gap-2.5 rounded-2xl border border-borda bg-white/3 py-1.5 pr-3 pl-1.5 text-left transition hover:border-borda-forte hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ouro/40 focus-visible:outline-none">
+      <DropdownMenu.Trigger data-guia="conta" className="flex items-center gap-2.5 rounded-2xl border border-borda bg-white/3 py-1.5 pr-3 pl-1.5 text-left transition hover:border-borda-forte hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-ouro/40 focus-visible:outline-none">
         <Avatar nome={nome} foto={foto} tamanho="size-8" />
         <span className="hidden min-w-0 sm:block">
           <span className="block max-w-32 truncate text-[13px] font-semibold text-texto">{nome}</span>
@@ -811,6 +812,7 @@ function BarraLateral({
         {/* Navegação */}
         <nav
           ref={caixa}
+          data-guia="menu"
           className={cn(
             // justify-center-safe: centraliza na altura e, se a lista não couber,
             // começa do topo (nada fica cortado)
@@ -1233,8 +1235,13 @@ export function LayoutSistema() {
           <CentroAtualizacao />
           <BotaoAtualizacao />
 
+          {/* Ajuda: guia da tela atual (F1) */}
+          <BotaoAjuda />
+
           {/* Internet + o que falta enviar para a nuvem */}
-          <IndicadorSincronizacao />
+          <div data-guia="sincronizacao" className="flex shrink-0">
+            <IndicadorSincronizacao />
+          </div>
 
           <BotaoTema />
 
@@ -1259,6 +1266,7 @@ export function LayoutSistema() {
         <BackupAutomatico />
         <AvisoAtualizacao />
         <AceiteTermos />
+        <Assistente />
       </div>
 
       <DialogoSaida

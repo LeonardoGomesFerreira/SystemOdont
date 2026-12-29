@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router";
-import { CONDICAO_POR_ID, nomeDoDente } from "@/constants/odontograma";
+import { CONDICAO_POR_ID, nomeDoDente, REGIOES } from "@/constants/odontograma";
 import {
   calcularTotais,
   FORMAS_PAGAMENTO,
@@ -153,7 +153,7 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
     return planoDe(rascunho.pacienteId).filter((marcacao) => {
       if (usados.has(marcacao.id)) return false;
       const nome = base(itemDaMarcacao(marcacao, servicos).descricao);
-      return !rascunho.itens.some((item) => item.dente === marcacao.dente && base(item.descricao) === nome);
+      return !rascunho.itens.some((item) => (item.dente ?? 0) === marcacao.dente && base(item.descricao) === nome);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rascunho.pacienteId, rascunho.itens, porPaciente, servicos]);
@@ -727,8 +727,8 @@ function PlanoDoPaciente({ marcacoes, servicos, aoAdicionar }: { marcacoes: Retu
                 />
                   <Check className="pointer-events-none absolute size-3 scale-0 text-fundo transition-transform peer-checked:scale-100" strokeWidth={3.5} aria-hidden />
                 </span>
-                <span className="grid h-7 min-w-9 place-items-center rounded-lg bg-white/6 font-mono text-[12px] font-bold" title={nomeDoDente(marcacao.dente)}>
-                  {marcacao.dente}
+                <span className="grid h-7 min-w-9 place-items-center rounded-lg bg-white/6 px-1 font-mono text-[12px] font-bold" title={nomeDoDente(marcacao.dente, marcacao.regiao ?? "boca")}>
+                  {marcacao.dente === 0 ? REGIOES[marcacao.regiao ?? "boca"].curto : marcacao.dente}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[13px]">{previa?.descricao}</span>
                 <span className={cn("shrink-0 text-[12.5px] font-semibold tabular-nums", previa?.valorCentavos ? "text-texto" : "text-aviso")}>{previa?.valorCentavos ? formatarReais(previa.valorCentavos) : "definir valor"}</span>

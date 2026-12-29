@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarClock, ClipboardList, HeartPulse, LayoutDashboard, MessageCircle, Repeat, Stethoscope, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "react-router";
@@ -116,7 +116,7 @@ function registrarConcluidos(paciente: Paciente, itens: Marcacao[]) {
     pacienteNome: paciente.nome,
     data: hojeIso(),
     procedimentos: itens.map((marcacao) => descreverMarcacao(marcacao, (face) => letraDaFace(face, marcacao.dente))),
-    dentes: [...new Set(itens.map((marcacao) => marcacao.dente))].sort((a, b) => a - b),
+    dentes: [...new Set(itens.map((marcacao) => marcacao.dente).filter((dente) => dente > 0))].sort((a, b) => a - b),
     descricao: "",
     origem: "odontograma",
   });
@@ -226,15 +226,35 @@ function BarraAbas({ paciente, aba, aoTrocar }: { paciente: Paciente; aba: AbaPr
   const odontograma = useOdontogramas((estado) => estado.porPaciente.get(paciente.id));
   const anamnese = useAnamneses((estado) => estado.porPaciente.get(paciente.id));
 
+  // Grudou no topo? (aí ganha fundo e uma sombra suave embaixo)
+  const barra = useRef<HTMLDivElement>(null);
+  const [grudada, setGrudada] = useState(false);
+  useEffect(() => {
+    const elemento = barra.current;
+    const area = elemento?.closest("main");
+    if (!elemento || !area) return;
+    const medir = () => setGrudada(elemento.getBoundingClientRect().top - area.getBoundingClientRect().top <= 1 && area.scrollTop > 0);
+    medir();
+    area.addEventListener("scroll", medir, { passive: true });
+    return () => area.removeEventListener("scroll", medir);
+  }, []);
+
   const contagens: Partial<Record<AbaProntuario, { valor: number | string; cor: string } | null>> = {
-    odontograma: odontograma && contarOdontograma(odontograma).aFazer > 0 ? { valor: contarOdontograma(odontograma).aFazer, cor: "bg-perigo/15 text-perigo" } : null,
+    odontograma: odontograma && contarOdontograma(odontograma).aFazer > 0 ? { valor: contarOdontograma(odontograma).aFazer, cor: "bg-estado-fazer/15 text-estado-fazer" } : null,
     evolucao: { valor: evolucoes.filter((evolucao) => evolucao.pacienteId === paciente.id).length, cor: "bg-white/8 text-texto-suave" },
     consultas: { valor: agendamentos.filter((agendamento) => agendamento.pacienteId === paciente.id).length, cor: "bg-white/8 text-texto-suave" },
     anamnese: !anamnese ? { valor: "!", cor: "bg-ciano/15 text-ciano" } : alertasDe(anamnese.respostas, anamnese.detalhes).some((alerta) => alerta.nivel === "critico") ? { valor: "!", cor: "bg-perigo/15 text-perigo" } : null,
   };
 
   return (
-    <div className="sticky top-0 z-20 -mx-1 px-1 py-1">
+    // Fica fixo no topo ao rolar: ganha fundo (o conteúdo passa por baixo) e um degradê embaixo
+    <div
+      ref={barra}
+      className={cn(
+        "sticky top-0 z-20 -mx-4 -mt-2 px-4 pt-2 pb-1 transition-colors duration-200 sm:-mx-5 sm:px-5",
+        grudada && "bg-fundo/95 backdrop-blur-xl after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-linear-to-b after:from-fundo/95 after:to-transparent",
+      )}
+    >
       <nav className="barra-fina flex gap-1 overflow-x-auto rounded-2xl border border-borda bg-elevado/90 p-1 shadow-lg shadow-black/20 backdrop-blur-xl" role="tablist" aria-label="Partes do prontuário">
         {ABAS.map((item) => {
           const ativa = aba === item.id;

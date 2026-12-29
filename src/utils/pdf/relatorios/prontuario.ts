@@ -3,9 +3,9 @@
  * odontograma (a fazer e feito), evolução do tratamento e consultas.
  */
 import { alertasDe } from "@/constants/anamnese";
-import { letraDaFace } from "@/constants/odontograma";
+import { letraDaFace, REGIOES } from "@/constants/odontograma";
 import type { Assinatura } from "@/pages/orcamentos/documento";
-import { descreverMarcacao } from "@/pages/odontograma/marcacoes";
+import { nomeDaMarcacao, ORDEM_FACES } from "@/pages/odontograma/marcacoes";
 import type { Agendamento, StatusAgendamento } from "@/services/agendamentos.service";
 import type { Anamnese } from "@/services/anamneses.service";
 import type { Evolucao } from "@/services/evolucoes.service";
@@ -37,7 +37,8 @@ const dataBr = (iso: string) => (iso ? isoParaDataBr(iso) : "—");
 export function pdfProntuario({ paciente, anamnese, odontograma, evolucoes, consultas }: DadosProntuario, assinatura: Assinatura): Promise<PdfPronto> {
   const idade = calcularIdade(paciente.nascimento);
   const alertas = anamnese ? alertasDe(anamnese.respostas, anamnese.detalhes) : [];
-  const marcacoes = [...(odontograma?.marcacoes ?? [])].sort((a, b) => (a.estado === b.estado ? a.dente - b.dente : a.estado === "planejado" ? -1 : 1));
+  // Dentes de verdade primeiro, depois a boca toda; a fazer antes do feito
+  const marcacoes = [...(odontograma?.marcacoes ?? [])].sort((a, b) => (a.estado === b.estado ? (a.dente || 99) - (b.dente || 99) : a.estado === "planejado" ? -1 : 1));
   const aFazer = marcacoes.filter((marcacao) => marcacao.estado === "planejado").length;
   const evolucoesOrdenadas = [...evolucoes].sort((a, b) => b.data.localeCompare(a.data));
   const consultasOrdenadas = [...consultas].sort((a, b) => b.data.localeCompare(a.data) || b.hora.localeCompare(a.hora));
@@ -61,7 +62,7 @@ export function pdfProntuario({ paciente, anamnese, odontograma, evolucoes, cons
     {
       tipo: "numeros",
       itens: [
-        { rotulo: "A fazer no odontograma", valor: String(aFazer), tom: aFazer ? "perigo" : "suave" },
+        { rotulo: "A fazer no odontograma", valor: String(aFazer), tom: aFazer ? "aviso" : "suave" },
         { rotulo: "Evoluções", valor: String(evolucoes.length) },
         { rotulo: "Consultas atendidas", valor: String(atendidas), tom: "verde" },
         { rotulo: "Anamnese", valor: anamnese ? "Preenchida" : "Pendente", tom: anamnese ? "verde" : "aviso", apoio: anamnese?.atualizadaEm ? `atualizada em ${anamnese.atualizadaEm.toLocaleDateString("pt-BR")}` : undefined },
@@ -82,26 +83,29 @@ export function pdfProntuario({ paciente, anamnese, odontograma, evolucoes, cons
     tipo: "tabela",
     titulo: "Odontograma",
     colunas: [
-      { titulo: "Dente", largura: 14, alinhar: "center" },
+      { titulo: "Dente", largura: 17, alinhar: "center" },
       { titulo: "Procedimento / condição", peso: 1.4 },
-      { titulo: "Situação", largura: 32 },
+      { titulo: "Situação", largura: 34 },
       { titulo: "Observação", peso: 1 },
     ],
-    linhas: marcacoes.map((marcacao) => [
-      { texto: String(marcacao.dente), negrito: true },
-      descreverMarcacao(marcacao, (face) => letraDaFace(face, marcacao.dente)).replace(/ no \d+$/, ""),
-      marcacao.estado === "planejado"
-        ? { texto: "A fazer", tom: "perigo", negrito: true }
-        : { texto: `Feito${marcacao.realizadaEm ? ` em ${isoParaDataBr(marcacao.realizadaEm)}` : ""}`, tom: "verde" },
-      marcacao.observacao || "",
-    ]),
+    linhas: marcacoes.map((marcacao) => {
+      const faces = ORDEM_FACES.filter((face) => marcacao.faces.includes(face)).map((face) => letraDaFace(face, marcacao.dente)).join("");
+      return [
+        { texto: marcacao.dente === 0 ? REGIOES[marcacao.regiao ?? "boca"].nome : String(marcacao.dente), negrito: true },
+        `${nomeDaMarcacao(marcacao)}${faces ? ` ${faces}` : ""}`,
+        marcacao.estado === "planejado"
+          ? { texto: "A fazer", tom: "aviso", negrito: true }
+          : { texto: [`Feito${marcacao.realizadaEm ? ` em ${isoParaDataBr(marcacao.realizadaEm)}` : ""}`, marcacao.externo ? "outro consultório" : ""].filter(Boolean).join("\n"), tom: "verde" },
+        marcacao.observacao || "",
+      ];
+    }),
     vazio: "Nada marcado no odontograma.",
   });
   if (notas.length) {
     blocos.push({
       tipo: "tabela",
-      titulo: "Anotações por dente",
-      colunas: [{ titulo: "Dente", largura: 14, alinhar: "center" }, { titulo: "Anotação" }],
+      titulo: "Observações por dente",
+      colunas: [{ titulo: "Dente", largura: 14, alinhar: "center" }, { titulo: "Observação" }],
       linhas: notas.sort(([a], [b]) => Number(a) - Number(b)).map(([dente, nota]) => [{ texto: dente, negrito: true }, nota]),
     });
   }

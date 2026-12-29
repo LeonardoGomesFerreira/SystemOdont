@@ -1,24 +1,18 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BrushCleaning, ChevronLeft, ChevronRight, NotebookPen, Sprout, Trash2, X } from "lucide-react";
-import {
-  CONDICAO_POR_ID,
-  CONDICOES,
-  ESTADOS,
-  ehSuperior,
-  idadeDeErupcao,
-  letraDaFace,
-  nomeDoDente,
-  textoDaIdade,
-  type CondicaoId,
-  type Estado,
-  type Face,
-} from "@/constants/odontograma";
+import { Building2, BrushCleaning, CalendarDays, ChevronLeft, ChevronRight, NotebookPen, Plus, Stethoscope, Trash2, X } from "lucide-react";
+import { COR_CONDICAO, CONDICAO_POR_ID, CONDICOES, ESTADOS, ehSuperior, letraDaFace, nomeDoDente, PROCEDIMENTO, type CondicaoId, type Estado, type Face } from "@/constants/odontograma";
 import type { Marcacao } from "@/services/odontogramas.service";
 import { isoParaDataBr } from "@/utils/brasil";
 import { cn } from "@/utils/classes";
-import { marcacoesDoDente, ORDEM_FACES } from "../marcacoes";
+import { hojeIso } from "@/utils/datas";
+import { marcacoesDoDente, nomeDaMarcacao, ORDEM_FACES, quandoDaMarcacao, type ProcedimentoEscolhido } from "../marcacoes";
 import { Coroa, DefinicoesSvg, DenteAnatomico } from "./MapaDentes";
+import { SeletorProcedimento } from "./SeletorProcedimento";
+import { SinalEstado } from "./SinalEstado";
+
+/** O que dá para editar numa marcação pelo painel. */
+export type EdicaoMarcacao = Partial<Pick<Marcacao, "observacao" | "realizadaEm" | "externo">>;
 
 interface PainelDenteProps {
   dente: number;
@@ -26,14 +20,14 @@ interface PainelDenteProps {
   nota: string;
   ferramenta: CondicaoId | null;
   estado: Estado;
-  /** Ainda não nasceu nesta idade. */
-  futuro: boolean;
   aoPintarFace: (face: Face, inicio: boolean) => void;
   aoEscolherFerramenta: (condicao: CondicaoId) => void;
-  /** Marca/desmarca uma condição do dente inteiro (canal, coroa...). */
+  /** Marca/desmarca uma condição do dente inteiro (endodontia, prótese...). */
   aoAplicarNoDente: (condicao: CondicaoId) => void;
+  /** Lança um procedimento dos Serviços (ou digitado) neste dente. */
+  aoAplicarProcedimento: (procedimento: ProcedimentoEscolhido) => void;
   aoAlternarEstado: (marcacao: Marcacao) => void;
-  aoObservar: (marcacao: Marcacao, texto: string) => void;
+  aoEditar: (marcacao: Marcacao, edicao: EdicaoMarcacao) => void;
   aoRemover: (marcacao: Marcacao) => void;
   aoNota: (texto: string) => void;
   aoLimpar: () => void;
@@ -41,19 +35,19 @@ interface PainelDenteProps {
   aoFechar: () => void;
 }
 
-/** Painel lateral com tudo de um dente: faces grandes, marcações e anotação. */
+/** Painel lateral com tudo de um dente: faces grandes, marcações e observação. */
 export function PainelDente({
   dente,
   marcacoes,
   nota,
   ferramenta,
   estado,
-  futuro,
   aoPintarFace,
   aoEscolherFerramenta,
   aoAplicarNoDente,
+  aoAplicarProcedimento,
   aoAlternarEstado,
-  aoObservar,
+  aoEditar,
   aoRemover,
   aoNota,
   aoLimpar,
@@ -62,6 +56,8 @@ export function PainelDente({
 }: PainelDenteProps) {
   const doDente = marcacoesDoDente(marcacoes, dente);
   const ferramentaDeFace = ferramenta !== null && CONDICAO_POR_ID.get(ferramenta)?.alvo === "face";
+  const [seletorAberto, setSeletorAberto] = useState(false);
+  const hoje = hojeIso();
 
   return (
     <div className="flex h-full flex-col">
@@ -93,25 +89,16 @@ export function PainelDente({
       </div>
 
       <div className="barra-fina flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {futuro && (
-          <p className="flex items-start gap-2 rounded-xl border border-sucesso/25 bg-sucesso/8 px-3 py-2 text-[12px] text-sucesso">
-            <Sprout className="mt-0.5 size-4 shrink-0" />
-            <span>
-              Pela idade, este dente ainda não nasceu (costuma nascer com {textoDaIdade(idadeDeErupcao(dente))}). Você pode marcar mesmo assim.
-            </span>
-          </p>
-        )}
-
         {/* Dente desenhado + faces grandes */}
         <div className="flex items-center gap-3">
           <svg viewBox="-2 -2 40 62" className="h-32 w-auto shrink-0" aria-hidden>
             <g transform={ehSuperior(dente) ? undefined : "translate(0 58) scale(1 -1)"}>
-              <DenteAnatomico dente={dente} marcacoes={marcacoes} futuro={futuro} />
+              <DenteAnatomico dente={dente} marcacoes={marcacoes} />
             </g>
           </svg>
           <svg viewBox="-3 -3 42 42" className="size-32 shrink-0" aria-label={`Faces do dente ${dente}`}>
             <DefinicoesSvg />
-            <Coroa dente={dente} marcacoes={marcacoes} ferramenta={ferramenta} estado={estado} aoFace={aoPintarFace} comLetras futuro={futuro} />
+            <Coroa dente={dente} marcacoes={marcacoes} ferramenta={ferramenta} estado={estado} aoFace={aoPintarFace} comLetras />
           </svg>
         </div>
         <div>
@@ -121,7 +108,10 @@ export function PainelDente({
                 Clique nas faces para marcar <b className={ESTADOS[estado].texto}>{CONDICAO_POR_ID.get(ferramenta)?.nome.toLowerCase()}</b> ({ESTADOS[estado].curto.toLowerCase()}).
               </>
             ) : (
-              <>Escolha uma condição abaixo. As de face (cárie, restauração, selante) se pintam clicando nas faces.</>
+              <>
+                Escolha abaixo. Cárie, restauração e selante se pintam clicando nas faces. Vai como <b className={ESTADOS[estado].texto}>{ESTADOS[estado].curto.toLowerCase()}</b>{" "}
+                (troque na barra de cima).
+              </>
             )}
           </p>
         </div>
@@ -141,18 +131,28 @@ export function PainelDente({
                 className={cn(
                   "flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-[12.5px] font-semibold transition",
                   marcada
-                    ? cn(ESTADOS[marcada.estado].borda, ESTADOS[marcada.estado].fundo, ESTADOS[marcada.estado].texto)
+                    ? cn(COR_CONDICAO[condicao.id].borda, COR_CONDICAO[condicao.id].fundo, COR_CONDICAO[condicao.id].texto, marcada.estado === "planejado" && "border-dashed")
                     : ativa
                       ? "border-ouro/40 bg-ouro/10 text-ouro"
                       : "border-borda bg-white/2 text-texto-suave hover:border-borda-forte hover:text-texto",
                 )}
               >
-                <Icone className="size-4 shrink-0" />
+                <Icone className={cn("size-4 shrink-0", !marcada && !ativa && COR_CONDICAO[condicao.id].texto)} />
                 <span className="truncate">{condicao.nome}</span>
                 {condicao.alvo === "face" && <span className="ml-auto text-[10px] font-medium opacity-60">faces</span>}
               </button>
             );
           })}
+          <SeletorProcedimento aberto={seletorAberto} aoAbrir={setSeletorAberto} aoEscolher={aoAplicarProcedimento} titulo={`Procedimento no dente ${dente}`} align="end">
+            <button
+              type="button"
+              className="col-span-2 flex items-center gap-2 rounded-xl border border-dashed border-ouro/40 bg-ouro/5 px-2.5 py-2 text-left text-[12.5px] font-semibold text-ouro transition hover:bg-ouro/10"
+            >
+              <Stethoscope className="size-4 shrink-0" />
+              <span className="flex-1">Outro procedimento (Serviços)</span>
+              <Plus className="size-4" />
+            </button>
+          </SeletorProcedimento>
         </div>
 
         {/* Marcações deste dente */}
@@ -164,9 +164,10 @@ export function PainelDente({
             <ul className="space-y-2">
               <AnimatePresence initial={false}>
                 {doDente.map((marcacao) => {
-                  const condicao = CONDICAO_POR_ID.get(marcacao.condicao)!;
+                  const condicao = CONDICAO_POR_ID.get(marcacao.condicao) ?? PROCEDIMENTO;
                   const Icone = condicao.icone;
                   const visual = ESTADOS[marcacao.estado];
+                  const cor = COR_CONDICAO[marcacao.condicao];
                   const faces = ORDEM_FACES.filter((face) => marcacao.faces.includes(face)).map((face) => letraDaFace(face, dente));
                   return (
                     <motion.li
@@ -175,19 +176,20 @@ export function PainelDente({
                       initial={{ opacity: 0, x: 10 }}
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: -10, transition: { duration: 0.15 } }}
-                      className={cn("rounded-xl border bg-white/2 p-2.5", visual.borda)}
+                      className={cn("rounded-xl border bg-white/2 p-2.5", cor.borda, marcacao.estado === "planejado" && "border-dashed")}
                     >
                       <div className="flex items-center gap-2">
-                        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", visual.fundo, visual.texto)}>
+                        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", cor.fundo, cor.texto)}>
                           <Icone className="size-4" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-semibold">
-                            {condicao.nome}
+                          <p className="truncate text-[13px] font-semibold" title={nomeDaMarcacao(marcacao)}>
+                            {nomeDaMarcacao(marcacao)}
                             {faces.length > 0 && <span className="ml-1.5 font-mono text-[11.5px] text-texto-suave">{faces.join(" ")}</span>}
                           </p>
-                          <p className="text-[11px] text-texto-apagado">
-                            {marcacao.estado === "realizado" && marcacao.realizadaEm ? `Feito em ${isoParaDataBr(marcacao.realizadaEm)}` : marcacao.criadaEm ? `Marcado em ${isoParaDataBr(marcacao.criadaEm)}` : ""}
+                          <p className="flex items-center gap-1.5 text-[11px] text-texto-apagado">
+                            {!condicao.semEstado && <SinalEstado estado={marcacao.estado} />}
+                            {quandoDaMarcacao(marcacao, isoParaDataBr)}
                           </p>
                         </div>
                         {!condicao.semEstado && (
@@ -210,9 +212,36 @@ export function PainelDente({
                           <Trash2 className="size-3.5" />
                         </button>
                       </div>
+                      {marcacao.estado === "realizado" && !condicao.semEstado && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-borda bg-white/3 px-2 text-[11.5px] font-semibold text-texto-suave" title="Data em que foi feito (pode ser antiga)">
+                            <CalendarDays className="size-3.5 text-estado-feito" />
+                            <input
+                              type="date"
+                              value={marcacao.realizadaEm}
+                              max={hoje}
+                              onChange={(evento) => aoEditar(marcacao, { realizadaEm: evento.target.value && evento.target.value <= hoje ? evento.target.value : hoje })}
+                              aria-label="Feito em"
+                              className="h-6 bg-transparent text-[12px] text-texto tabular-nums scheme-dark outline-none"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={marcacao.externo}
+                            onClick={() => aoEditar(marcacao, { externo: !marcacao.externo })}
+                            className={cn(
+                              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[11.5px] font-semibold transition",
+                              marcacao.externo ? "border-estado-feito/40 bg-estado-feito/10 text-estado-feito" : "border-borda bg-white/3 text-texto-apagado hover:text-texto",
+                            )}
+                          >
+                            <Building2 className="size-3.5" /> Outro consultório
+                          </button>
+                        </div>
+                      )}
                       <input
                         value={marcacao.observacao}
-                        onChange={(evento) => aoObservar(marcacao, evento.target.value)}
+                        onChange={(evento) => aoEditar(marcacao, { observacao: evento.target.value })}
                         maxLength={120}
                         placeholder="Observação (opcional)"
                         className="mt-2 h-8 w-full rounded-lg border border-borda bg-white/3 px-2.5 text-[12.5px] text-texto transition outline-none placeholder:text-texto-apagado focus:border-ciano/60"
@@ -225,10 +254,10 @@ export function PainelDente({
           )}
         </div>
 
-        {/* Anotação do dente */}
+        {/* Observação do dente */}
         <label className="block">
           <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold tracking-[0.14em] text-texto-apagado uppercase">
-            <NotebookPen className="size-3.5" /> Anotação do dente
+            <NotebookPen className="size-3.5" /> Observação do dente
           </span>
           <textarea
             value={nota}

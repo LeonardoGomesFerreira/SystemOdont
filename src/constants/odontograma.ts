@@ -1,19 +1,19 @@
 /**
- * Odontograma: numeração dos dentes (FDI), nomes, faces e as condições
- * que podem ser marcadas.
+ * Odontograma: numeração dos dentes (FDI), nomes, faces, as condições que
+ * podem ser marcadas e os procedimentos gerais (boca toda / arcada).
  *
  * Convenção usada no Brasil:
  *   VERMELHO = a fazer (planejado)      AZUL = já feito / existente
  */
-import { Activity, Bolt, Circle, CircleDashed, Crown, Hash, Layers, Square, X, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Bolt, BrushCleaning, Circle, CircleDashed, Crown, Hash, Sparkles, Square, Stethoscope, X, type LucideIcon } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
 /* Dentes                                                              */
 /* ------------------------------------------------------------------ */
 
 /**
- * "idade"      → a boca como ela é naquela idade (decíduos, permanentes e os
- *                que ainda vão nascer, pela época média de erupção)
+ * "idade"      → a boca como ela é naquela idade (decíduos e permanentes,
+ *                pela época média de erupção)
  * "permanente" → os 32 permanentes
  * "decidua"    → os 20 de leite
  */
@@ -54,8 +54,6 @@ export function idadeDeErupcao(dente: number): number {
 /** Uma posição no desenho. */
 export interface Vaga {
   dente: number;
-  /** Ainda não nasceu nesta idade (aparece apagado). */
-  futuro: boolean;
 }
 
 export interface FileiraDentes {
@@ -65,7 +63,7 @@ export interface FileiraDentes {
   vagas: (Vaga | null)[];
 }
 
-const presentes = (dentes: number[]) => dentes.map((dente) => ({ dente, futuro: false }));
+const presentes = (dentes: number[]) => dentes.map((dente) => ({ dente }));
 const centralizar = (vagas: Vaga[]) => [null, null, null, ...vagas, null, null, null];
 
 /** Na ordem da tela: quadrante direito de trás para frente, depois o esquerdo. */
@@ -77,19 +75,17 @@ function ordemDaFileira(quadranteDireito: number, quadranteEsquerdo: number): [n
  * Qual dente fica em cada posição, para a idade do paciente.
  * Se o paciente já tem marcação num dos dois dentes daquela posição
  * (o de leite ou o permanente), mostra o que tem marcação.
+ * Molar permanente que ainda não nasceu não aparece.
  */
 function vagaPelaIdade(quadrantePermanente: number, posicao: number, idade: number, marcados: Set<number>): Vaga | null {
   const permanente = quadrantePermanente * 10 + posicao;
   const deciduo = posicao <= 5 ? (quadrantePermanente + 4) * 10 + posicao : null;
 
-  if (deciduo !== null && marcados.has(deciduo) && !marcados.has(permanente)) return { dente: deciduo, futuro: idade < idadeDeErupcao(deciduo) };
-  if (marcados.has(permanente) && (deciduo === null || !marcados.has(deciduo))) return { dente: permanente, futuro: idade < idadeDeErupcao(permanente) };
-
-  if (idade >= idadeDeErupcao(permanente)) return { dente: permanente, futuro: false };
-  if (deciduo !== null) return { dente: deciduo, futuro: idade < idadeDeErupcao(deciduo) };
-  // Molares permanentes de uma criança pequena ainda estão longe de nascer: não poluem o desenho
-  if (idade < 5) return null;
-  return { dente: permanente, futuro: true };
+  if (deciduo !== null && marcados.has(deciduo) && !marcados.has(permanente)) return { dente: deciduo };
+  if (marcados.has(permanente)) return { dente: permanente };
+  if (idade >= idadeDeErupcao(permanente)) return { dente: permanente };
+  if (deciduo !== null) return { dente: deciduo };
+  return null;
 }
 
 /** As duas fileiras (superior e inferior) para o tipo de dentição escolhido. */
@@ -170,8 +166,9 @@ export const ehAnterior = (dente: number) => dente % 10 <= 3;
 const NOMES_PERMANENTES = ["", "Incisivo central", "Incisivo lateral", "Canino", "1º pré-molar", "2º pré-molar", "1º molar", "2º molar", "3º molar (siso)"];
 const NOMES_DECIDUOS = ["", "Incisivo central", "Incisivo lateral", "Canino", "1º molar", "2º molar"];
 
-/** 16 → "1º molar superior direito" */
-export function nomeDoDente(dente: number): string {
+/** 16 → "1º molar superior direito" · 0 → "Boca toda" (procedimento geral) */
+export function nomeDoDente(dente: number, regiao: Regiao = "boca"): string {
+  if (dente === 0) return REGIOES[regiao].nome;
   const nome = (ehDeciduo(dente) ? NOMES_DECIDUOS : NOMES_PERMANENTES)[dente % 10] ?? "Dente";
   return `${nome}${ehDeciduo(dente) ? " decíduo" : ""} ${ehSuperior(dente) ? "superior" : "inferior"} ${ehLadoDireito(dente) ? "direito" : "esquerdo"}`;
 }
@@ -212,17 +209,38 @@ export function facesNaTela(dente: number): { cima: Face; baixo: Face; esquerda:
 }
 
 /* ------------------------------------------------------------------ */
-/* Condições                                                           */
+/* Regiões (procedimentos gerais ficam no "dente 0")                   */
 /* ------------------------------------------------------------------ */
 
-export type CondicaoId = "carie" | "restauracao" | "selante" | "canal" | "extracao" | "ausente" | "coroa" | "implante" | "fratura" | "protese";
+export type Regiao = "boca" | "superior" | "inferior";
+
+export const REGIOES: Record<Regiao, { nome: string; curto: string }> = {
+  boca: { nome: "Boca toda", curto: "Boca" },
+  superior: { nome: "Arcada superior", curto: "Sup." },
+  inferior: { nome: "Arcada inferior", curto: "Inf." },
+};
+
+/* ------------------------------------------------------------------ */
+/* Condições e procedimentos                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * As 8 condições da barra + os procedimentos gerais (limpeza, clareamento)
+ * + "procedimento" (qualquer serviço do catálogo ou digitado pelo dentista).
+ */
+export type CondicaoId = "carie" | "restauracao" | "selante" | "canal" | "protese" | "implante" | "ausente" | "extracao" | "limpeza" | "clareamento" | "procedimento";
 export type Estado = "planejado" | "realizado";
 
 export interface Condicao {
   id: CondicaoId;
   nome: string;
-  /** "face": marca faces · "dente": vale para o dente inteiro */
-  alvo: "face" | "dente";
+  /**
+   * "face"   → pinta faces do dente
+   * "dente"  → vale para o dente inteiro
+   * "regiao" → boca toda ou uma arcada (limpeza, clareamento)
+   * "livre"  → dente ou região (procedimento do catálogo)
+   */
+  alvo: "face" | "dente" | "regiao" | "livre";
   icone: LucideIcon;
   /** Estado mais comum quando se marca (cárie é sempre "a fazer"). */
   estadoPadrao: Estado;
@@ -231,38 +249,100 @@ export interface Condicao {
   dica: string;
 }
 
+/** As condições da barra, na ordem (teclas 1 a 8). */
 export const CONDICOES: Condicao[] = [
   { id: "carie", nome: "Cárie", alvo: "face", icone: Circle, estadoPadrao: "planejado", dica: "Pinte as faces com cárie" },
   { id: "restauracao", nome: "Restauração", alvo: "face", icone: Square, estadoPadrao: "realizado", dica: "Faces restauradas (azul) ou a restaurar (vermelho)" },
   { id: "selante", nome: "Selante", alvo: "face", icone: Hash, estadoPadrao: "planejado", dica: "Selante de fóssulas e fissuras" },
-  { id: "canal", nome: "Canal", alvo: "dente", icone: Activity, estadoPadrao: "planejado", dica: "Tratamento de canal (endodontia)" },
-  { id: "extracao", nome: "Extração", alvo: "dente", icone: X, estadoPadrao: "planejado", dica: "Extração indicada (vermelho) ou feita (azul)" },
-  { id: "ausente", nome: "Ausente", alvo: "dente", icone: CircleDashed, estadoPadrao: "realizado", semEstado: true, dica: "Dente que não existe na boca" },
-  { id: "coroa", nome: "Coroa", alvo: "dente", icone: Crown, estadoPadrao: "planejado", dica: "Coroa / prótese fixa unitária" },
+  { id: "canal", nome: "Endodontia", alvo: "dente", icone: Activity, estadoPadrao: "planejado", dica: "Tratamento de canal (endodontia)" },
+  { id: "protese", nome: "Prótese", alvo: "dente", icone: Crown, estadoPadrao: "planejado", dica: "Prótese / coroa" },
   { id: "implante", nome: "Implante", alvo: "dente", icone: Bolt, estadoPadrao: "planejado", dica: "Implante dentário" },
-  { id: "fratura", nome: "Fratura", alvo: "dente", icone: Zap, estadoPadrao: "planejado", dica: "Dente fraturado / trincado" },
-  { id: "protese", nome: "Prótese", alvo: "dente", icone: Layers, estadoPadrao: "planejado", dica: "Prótese removível / ponte" },
+  { id: "ausente", nome: "Ausente", alvo: "dente", icone: CircleDashed, estadoPadrao: "realizado", semEstado: true, dica: "Dente que não existe na boca" },
+  { id: "extracao", nome: "Extração", alvo: "dente", icone: X, estadoPadrao: "planejado", dica: "Extração indicada (vermelho) ou feita (azul)" },
 ];
 
-export const CONDICAO_POR_ID = new Map(CONDICOES.map((condicao) => [condicao.id, condicao]));
+/** Procedimentos da boca toda (ou de uma arcada). */
+export const PROCEDIMENTOS_GERAIS: Condicao[] = [
+  { id: "limpeza", nome: "Limpeza", alvo: "regiao", icone: BrushCleaning, estadoPadrao: "planejado", dica: "Limpeza / profilaxia" },
+  { id: "clareamento", nome: "Clareamento", alvo: "regiao", icone: Sparkles, estadoPadrao: "planejado", dica: "Clareamento dental" },
+];
 
-export const ESTADOS: Record<Estado, { rotulo: string; curto: string; texto: string; fundo: string; borda: string; preenchimento: string; traco: string }> = {
+/** Qualquer procedimento do catálogo de Serviços (ou digitado). */
+export const PROCEDIMENTO: Condicao = { id: "procedimento", nome: "Procedimento", alvo: "livre", icone: Stethoscope, estadoPadrao: "planejado", dica: "Qualquer procedimento dos Serviços ou digitado" };
+
+export const CONDICAO_POR_ID = new Map([...CONDICOES, ...PROCEDIMENTOS_GERAIS, PROCEDIMENTO].map((condicao) => [condicao.id, condicao]));
+
+/** Pode ser lançado na boca toda / arcada? */
+export const vaiNaRegiao = (condicao: CondicaoId) => {
+  const alvo = CONDICAO_POR_ID.get(condicao)?.alvo;
+  return alvo === "regiao" || alvo === "livre";
+};
+
+/**
+ * Estado = AMARELO (a fazer) e VERDE (feito / concluído). Essas duas cores
+ * são só do estado: nenhuma condição usa amarelo ou verde.
+ */
+export const ESTADOS: Record<Estado, { rotulo: string; curto: string; texto: string; fundo: string; borda: string; preenchimento: string; traco: string; ponto: string }> = {
   planejado: {
     rotulo: "A fazer",
     curto: "A fazer",
-    texto: "text-perigo",
-    fundo: "bg-perigo/12",
-    borda: "border-perigo/35",
-    preenchimento: "fill-perigo",
-    traco: "stroke-perigo",
+    texto: "text-estado-fazer",
+    fundo: "bg-estado-fazer/12",
+    borda: "border-estado-fazer/40",
+    preenchimento: "fill-estado-fazer",
+    traco: "stroke-estado-fazer",
+    ponto: "bg-estado-fazer",
   },
   realizado: {
-    rotulo: "Feito / existente",
+    rotulo: "Feito / concluído",
     curto: "Feito",
-    texto: "text-info",
-    fundo: "bg-info/12",
-    borda: "border-info/35",
-    preenchimento: "fill-info",
-    traco: "stroke-info",
+    texto: "text-estado-feito",
+    fundo: "bg-estado-feito/12",
+    borda: "border-estado-feito/40",
+    preenchimento: "fill-estado-feito",
+    traco: "stroke-estado-feito",
+    ponto: "bg-estado-feito",
   },
 };
+
+/* ------------------------------------------------------------------ */
+/* Cor de cada condição                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Cada condição tem a sua cor e o seu desenho (os mesmos da legenda):
+ *   Cárie vermelho · Restauração azul · Selante rosa · Endodontia roxo · Prótese prata
+ *   Implante ciano · Ausente cinza · Extração laranja · Procedimento magenta
+ *   Limpeza azul-claro · Clareamento lavanda
+ * O estado não usa cor de condição: ponto AMARELO piscando = a fazer, VERDE = feito.
+ * No desenho: CHEIO = feito · LISTRADO ou TRACEJADO = a fazer.
+ * As cores ficam em --color-cond-* (styles/global.css; versão do tema claro em estilos/tema.css).
+ */
+export interface CorCondicao {
+  texto: string;
+  fundo: string;
+  borda: string;
+  preenchimento: string;
+  /** Preenchimento suave (coroa da prótese). */
+  claro: string;
+  traco: string;
+  /** Bolinha (bg-). */
+  ponto: string;
+}
+
+export const COR_CONDICAO: Record<CondicaoId, CorCondicao> = {
+  carie: { texto: "text-cond-carie", fundo: "bg-cond-carie/12", borda: "border-cond-carie/45", preenchimento: "fill-cond-carie", claro: "fill-cond-carie/30", traco: "stroke-cond-carie", ponto: "bg-cond-carie" },
+  restauracao: { texto: "text-cond-restauracao", fundo: "bg-cond-restauracao/12", borda: "border-cond-restauracao/45", preenchimento: "fill-cond-restauracao", claro: "fill-cond-restauracao/30", traco: "stroke-cond-restauracao", ponto: "bg-cond-restauracao" },
+  selante: { texto: "text-cond-selante", fundo: "bg-cond-selante/12", borda: "border-cond-selante/45", preenchimento: "fill-cond-selante", claro: "fill-cond-selante/30", traco: "stroke-cond-selante", ponto: "bg-cond-selante" },
+  canal: { texto: "text-cond-endodontia", fundo: "bg-cond-endodontia/12", borda: "border-cond-endodontia/45", preenchimento: "fill-cond-endodontia", claro: "fill-cond-endodontia/30", traco: "stroke-cond-endodontia", ponto: "bg-cond-endodontia" },
+  protese: { texto: "text-cond-protese", fundo: "bg-cond-protese/12", borda: "border-cond-protese/45", preenchimento: "fill-cond-protese", claro: "fill-cond-protese/30", traco: "stroke-cond-protese", ponto: "bg-cond-protese" },
+  implante: { texto: "text-cond-implante", fundo: "bg-cond-implante/12", borda: "border-cond-implante/45", preenchimento: "fill-cond-implante", claro: "fill-cond-implante/30", traco: "stroke-cond-implante", ponto: "bg-cond-implante" },
+  ausente: { texto: "text-cond-ausente", fundo: "bg-cond-ausente/12", borda: "border-cond-ausente/45", preenchimento: "fill-cond-ausente", claro: "fill-cond-ausente/30", traco: "stroke-cond-ausente", ponto: "bg-cond-ausente" },
+  extracao: { texto: "text-cond-extracao", fundo: "bg-cond-extracao/12", borda: "border-cond-extracao/45", preenchimento: "fill-cond-extracao", claro: "fill-cond-extracao/30", traco: "stroke-cond-extracao", ponto: "bg-cond-extracao" },
+  limpeza: { texto: "text-cond-limpeza", fundo: "bg-cond-limpeza/12", borda: "border-cond-limpeza/45", preenchimento: "fill-cond-limpeza", claro: "fill-cond-limpeza/30", traco: "stroke-cond-limpeza", ponto: "bg-cond-limpeza" },
+  clareamento: { texto: "text-cond-clareamento", fundo: "bg-cond-clareamento/12", borda: "border-cond-clareamento/45", preenchimento: "fill-cond-clareamento", claro: "fill-cond-clareamento/30", traco: "stroke-cond-clareamento", ponto: "bg-cond-clareamento" },
+  procedimento: { texto: "text-cond-procedimento", fundo: "bg-cond-procedimento/12", borda: "border-cond-procedimento/45", preenchimento: "fill-cond-procedimento", claro: "fill-cond-procedimento/30", traco: "stroke-cond-procedimento", ponto: "bg-cond-procedimento" },
+};
+
+/** Traço dos desenhos "a fazer" (o feito é contínuo). */
+export const TRACEJADO_A_FAZER = "3 2.2";

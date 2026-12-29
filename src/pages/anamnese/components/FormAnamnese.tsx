@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { AlertDialog, Dialog } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowDownToLine,
   CalendarClock,
   Check,
   CheckCheck,
@@ -21,12 +22,16 @@ import { notificar } from "@/utils/notificar";
 import { Campo } from "@/components/ui/Campo";
 import { CampoTexto } from "@/components/ui/CampoTexto";
 import {
+  alertaDaPressao,
   alertasDe,
+  classificarPressao,
   ESTILO_NIVEL,
+  lerPressao,
   perguntasPara,
   precisaRevisar,
   progressoDe,
   SECOES_ANAMNESE,
+  ULTIMA_CONSULTA_OPCOES,
   type Pergunta,
   type Resposta,
 } from "@/constants/anamnese";
@@ -116,7 +121,16 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
   const paciente = pacientes.find((item) => item.id === form.pacienteId) ?? null;
   const sexo = paciente?.sexo;
   const sujo = aberto && JSON.stringify(form) !== inicial;
-  const alertas = useMemo(() => alertasDe(form.respostas, form.detalhes), [form.respostas, form.detalhes]);
+  // Alertas das respostas + o da pressão medida hoje (se estiver fora do normal)
+  const alertas = useMemo(() => {
+    const lista = alertasDe(form.respostas, form.detalhes);
+    const pressao = alertaDaPressao(form.pressaoArterial);
+    if (!pressao) return lista;
+    const ordem = { critico: 0, atencao: 1, info: 2 } as const;
+    return [...lista, pressao].sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
+  }, [form.respostas, form.detalhes, form.pressaoArterial]);
+  const pressaoLida = lerPressao(form.pressaoArterial);
+  const classePressao = pressaoLida ? classificarPressao(pressaoLida) : null;
   const criticos = alertas.filter((alerta) => alerta.nivel === "critico").length;
   const progresso = progressoDe(form.respostas, sexo);
   const porcentagem = progresso.total ? Math.round((progresso.respondidas / progresso.total) * 100) : 0;
@@ -179,6 +193,25 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
   function irPara(id: string) {
     const alvo = blocos.current.get(id);
     if (alvo && rolagem.current) rolagem.current.scrollTo({ top: alvo.offsetTop - 16, behavior: "smooth" });
+  }
+
+  /** Rola até uma pergunta, foca e dá um brilho rápido nela. */
+  function irParaPergunta(id: string) {
+    if (id === "pressao_arterial") return irPara("inicio");
+    const linha = rolagem.current?.querySelector<HTMLElement>(`[data-pergunta-id="${id}"]`);
+    if (!linha || !rolagem.current) return;
+    const area = rolagem.current;
+    const topo = linha.getBoundingClientRect().top - area.getBoundingClientRect().top + area.scrollTop;
+    area.scrollTo({ top: topo - area.clientHeight / 3, behavior: "smooth" });
+    linha.focus({ preventScroll: true });
+    linha.animate([{ boxShadow: "0 0 0 3px rgb(245 196 81 / 0.55)" }, { boxShadow: "0 0 0 3px rgb(245 196 81 / 0)" }], { duration: 1400, easing: "ease-out" });
+  }
+
+  /** Próxima pergunta ainda sem resposta (na ordem da ficha). */
+  const proximaSemResposta = todasAsPerguntasDoPaciente().find((pergunta) => !form.respostas[pergunta.id]) ?? null;
+
+  function todasAsPerguntasDoPaciente() {
+    return SECOES_ANAMNESE.flatMap((secao) => perguntasPara(sexo, secao));
   }
 
   function aoRolar() {
@@ -317,7 +350,7 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                     </Dialog.Title>
                     <p className="truncate text-[12.5px] text-texto-apagado">
                       {existente
-                        ? `Criada ${tempoDesde(existente.criadaEm)} · atualizada ${tempoDesde(existente.atualizadaEm)}${existente.revisoes ? ` · revisada ${existente.revisoes}×` : ""}`
+                        ? `Criada ${tempoDesde(existente.criadaEm)}${tempoDesde(existente.atualizadaEm) !== tempoDesde(existente.criadaEm) ? ` · atualizada ${tempoDesde(existente.atualizadaEm)}` : ""}${existente.revisoes ? ` · revisada ${existente.revisoes}×` : ""}`
                         : "Histórico de saúde do paciente — responda com ele(a)."}
                     </p>
                   </div>
@@ -373,7 +406,8 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                 {/* ---------- Corpo: menu | perguntas | alertas ---------- */}
                 <div className="flex min-h-0 flex-1">
                   {/* Menu das seções */}
-                  <nav className="barra-fina hidden w-60 shrink-0 flex-col gap-1 overflow-y-auto border-r border-borda bg-black/10 p-3 lg:flex" aria-label="Seções da anamnese">
+                  <nav className="hidden w-60 shrink-0 flex-col border-r border-borda bg-black/10 lg:flex" aria-label="Seções da anamnese">
+                    <div className="barra-fina flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
                     {NAVEGACAO.map((item) => {
                       const secao = SECOES_ANAMNESE.find((candidata) => candidata.id === item.id);
                       const perguntas = secao ? perguntasPara(sexo, secao) : [];
@@ -425,7 +459,8 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                       );
                     })}
 
-                    <div className="mt-auto rounded-xl border border-borda bg-white/2 p-3 text-[11.5px] leading-relaxed text-texto-apagado">
+                    </div>
+                    <div className="m-3 mt-0 shrink-0 rounded-xl border border-borda bg-white/2 p-3 text-[11.5px] leading-relaxed text-texto-apagado [@media(max-height:760px)]:hidden">
                       <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-texto-suave">
                         <Keyboard className="size-3.5" /> Atalhos
                       </p>
@@ -445,7 +480,7 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                       {alertasAbertos && (
                         <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden xl:hidden">
                           <div className="rounded-2xl border border-borda bg-white/2 p-4">
-                            <ListaAlertas alertas={alertas} />
+                            <ListaAlertas alertas={alertas} aoEscolher={irParaPergunta} />
                           </div>
                         </motion.div>
                       )}
@@ -493,23 +528,77 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                           onChange={(evento) => setForm((atual) => ({ ...atual, queixaPrincipal: evento.target.value }))}
                           placeholder="Ex.: dor no dente de baixo do lado direito há 3 dias"
                         />
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <Campo
-                            rotulo="Última ida ao dentista"
-                            icone={CalendarClock}
-                            opcional
-                            value={form.ultimaConsulta}
-                            onChange={(evento) => setForm((atual) => ({ ...atual, ultimaConsulta: evento.target.value }))}
-                            placeholder="Ex.: há 1 ano"
-                          />
+                        {/* Última ida ao dentista: respostas rápidas (ou escreva) */}
+                        <div>
+                          <div className="mb-1.5 flex items-center justify-between">
+                            <span className="flex items-center gap-1.5 text-[13px] font-medium text-texto-suave">
+                              <CalendarClock className="size-3.5" /> Última ida ao dentista
+                            </span>
+                            <span className="rounded-full bg-white/6 px-2 py-0.5 text-[10.5px] font-medium tracking-wide text-texto-apagado">Opcional</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Última ida ao dentista">
+                            {ULTIMA_CONSULTA_OPCOES.map((opcao) => {
+                              const ativa = form.ultimaConsulta === opcao;
+                              return (
+                                <button
+                                  key={opcao}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={ativa}
+                                  onClick={() => setForm((atual) => ({ ...atual, ultimaConsulta: ativa ? "" : opcao }))}
+                                  className={cn(
+                                    "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-[12.5px] font-semibold transition",
+                                    ativa ? "border-ouro/45 bg-ouro/12 text-ouro" : "border-borda-forte bg-white/3 text-texto-suave hover:border-ouro/30 hover:text-texto",
+                                  )}
+                                >
+                                  {ativa && <Check className="size-3.5" strokeWidth={3} />}
+                                  {opcao}
+                                </button>
+                              );
+                            })}
+                            <input
+                              value={(ULTIMA_CONSULTA_OPCOES as readonly string[]).includes(form.ultimaConsulta) ? "" : form.ultimaConsulta}
+                              onChange={(evento) => setForm((atual) => ({ ...atual, ultimaConsulta: evento.target.value }))}
+                              maxLength={60}
+                              placeholder="Outro: ex. março/2024"
+                              aria-label="Última ida ao dentista (escrever)"
+                              className="h-9 min-w-40 flex-1 rounded-xl border border-borda-forte bg-white/3 px-3 text-[12.5px] text-texto transition outline-none placeholder:text-texto-apagado focus:border-ciano/60 focus:ring-4 focus:ring-ciano/10"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Pressão arterial com a faixa ao lado */}
+                        <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,15rem)_1fr]">
                           <Campo
                             rotulo="Pressão arterial (hoje)"
                             icone={Gauge}
                             opcional
+                            inputMode="numeric"
                             value={form.pressaoArterial}
-                            onChange={(evento) => setForm((atual) => ({ ...atual, pressaoArterial: evento.target.value.replace(/[^\d/x ]/gi, "").slice(0, 9) }))}
-                            placeholder="Ex.: 12/8"
+                            onChange={(evento) => setForm((atual) => ({ ...atual, pressaoArterial: evento.target.value.replace(/[^\d/x ,.]/gi, "").slice(0, 9) }))}
+                            onBlur={() => pressaoLida && setForm((atual) => ({ ...atual, pressaoArterial: `${pressaoLida.sistolica}/${pressaoLida.diastolica}` }))}
+                            placeholder="Ex.: 120/80 ou 12/8"
                           />
+                          <div className="flex min-h-[clamp(2.6rem,5.6dvh,3rem)] flex-wrap items-center gap-2 text-[12.5px]">
+                            <AnimatePresence mode="wait" initial={false}>
+                              {classePressao && pressaoLida ? (
+                                <motion.span
+                                  key={classePressao.faixa}
+                                  initial={{ opacity: 0, scale: 0.9 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.9 }}
+                                  className={cn("inline-flex items-center gap-2 rounded-xl border px-3 py-2 font-semibold", classePressao.chip)}
+                                >
+                                  <Gauge className="size-4" />
+                                  {pressaoLida.sistolica}/{pressaoLida.diastolica} mmHg · {classePressao.rotulo}
+                                </motion.span>
+                              ) : (
+                                <motion.span key="vazio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-texto-apagado">
+                                  {form.pressaoArterial.trim() ? "Digite assim: 120/80 (ou 12/8)" : "A faixa aparece aqui ao digitar"}
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
+                          </div>
                         </div>
                       </div>
                     </section>
@@ -518,14 +607,26 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                     {SECOES_ANAMNESE.map((secao) => {
                       const perguntas = perguntasPara(sexo, secao);
                       const feitas = perguntas.filter((pergunta) => form.respostas[pergunta.id]).length;
+                      const sims = perguntas.filter((pergunta) => form.respostas[pergunta.id] === "sim").length;
                       return (
                         <section key={secao.id} ref={registrar(secao.id)} className="rounded-2xl border border-borda bg-white/2 p-4 sm:p-5">
                           <div className="flex flex-wrap items-center gap-3">
                             <CabecalhoSecao icone={secao.icone} cor={secao.cor} titulo={secao.titulo} descricao={secao.descricao} />
                             <span className="ml-auto flex items-center gap-2">
-                              <span className={cn("text-[12px] font-semibold tabular-nums", feitas === perguntas.length ? "text-sucesso" : "text-texto-apagado")}>
-                                {feitas}/{perguntas.length}
-                              </span>
+                              {sims > 0 && (
+                                <span className="rounded-full border border-borda-forte bg-white/4 px-2 py-0.5 text-[11px] font-semibold text-texto-suave tabular-nums">
+                                  {sims} sim
+                                </span>
+                              )}
+                              {feitas === perguntas.length ? (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-sucesso/30 bg-sucesso/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-sucesso">
+                                  <Check className="size-3.5" strokeWidth={3} /> Completa
+                                </span>
+                              ) : (
+                                <span className="text-[12px] font-semibold text-texto-apagado tabular-nums">
+                                  {feitas}/{perguntas.length}
+                                </span>
+                              )}
                               {feitas < perguntas.length && (
                                 <button
                                   type="button"
@@ -590,9 +691,9 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                         </span>
                       )}
                     </div>
-                    <ListaAlertas alertas={alertas} />
+                    <ListaAlertas alertas={alertas} aoEscolher={irParaPergunta} />
                     <p className="mt-5 border-t border-borda pt-3 text-[11px] leading-relaxed text-texto-apagado">
-                      Lembretes gerais para apoiar o atendimento. A conduta clínica é sempre do(a) dentista.
+                      Clique num alerta para ir à pergunta. Lembretes gerais para apoiar o atendimento — a conduta clínica é sempre do(a) dentista.
                     </p>
                   </aside>
                 </div>
@@ -610,6 +711,16 @@ export function FormAnamnese({ aberto, anamnese, pacienteInicial, pacientes, por
                     <span className="hidden text-[12px] text-texto-suave sm:inline">
                       {progresso.total - progresso.respondidas === 0 ? "Tudo respondido" : `Faltam ${progresso.total - progresso.respondidas}`}
                     </span>
+                    {proximaSemResposta && (
+                      <button
+                        type="button"
+                        onClick={() => irParaPergunta(proximaSemResposta.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-ouro/30 bg-ouro/8 px-2.5 py-1 text-[12px] font-semibold text-ouro transition hover:bg-ouro/14"
+                        title={`Ir para: ${proximaSemResposta.texto}`}
+                      >
+                        <ArrowDownToLine className="size-3.5" /> Próxima sem resposta
+                      </button>
+                    )}
                     {progresso.respondidas < progresso.total && (
                       <button
                         type="button"
@@ -718,6 +829,7 @@ function LinhaPergunta({ pergunta, resposta, detalhe, aoResponder, aoDetalhar, a
   return (
     <div
       data-pergunta
+      data-pergunta-id={pergunta.id}
       tabIndex={0}
       onKeyDown={aoTeclar}
       className={cn(

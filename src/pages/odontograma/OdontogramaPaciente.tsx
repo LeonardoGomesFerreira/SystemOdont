@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Baby, CloudCheck, LoaderCircle, NotebookPen, Redo2, Sprout, Undo2 } from "lucide-react";
+import { Baby, CloudCheck, LoaderCircle, NotebookPen, Redo2, Undo2 } from "lucide-react";
 import { IconeDente } from "@/components/ui/IconeDente";
 import {
   CONDICAO_POR_ID,
@@ -10,22 +10,27 @@ import {
   idadeEmAnos,
   letraDaFace,
   nomeDoDente,
+  REGIOES,
   textoDaIdade,
   type CondicaoId,
   type Estado,
   type Face,
+  type Regiao,
 } from "@/constants/odontograma";
 import type { Paciente } from "@/services/pacientes.service";
 import { salvarOdontograma, type DadosOdontograma, type Marcacao } from "@/services/odontogramas.service";
 import { useOdontogramas } from "@/stores/odontogramas.store";
 import { cn } from "@/utils/classes";
+import { hojeIso } from "@/utils/datas";
 import { notificar } from "@/utils/notificar";
-import { BarraFerramentas, TECLAS_FERRAMENTAS } from "./components/BarraFerramentas";
+import { BarraFerramentas, TECLA_PROCEDIMENTO, TECLAS_FERRAMENTAS } from "./components/BarraFerramentas";
 import { LegendaOdontograma } from "./components/LegendaOdontograma";
 import { MapaDentes } from "./components/MapaDentes";
-import { PainelDente } from "./components/PainelDente";
+import { PainelDente, type EdicaoMarcacao } from "./components/PainelDente";
 import { PlanoTratamento } from "./components/PlanoTratamento";
-import { aplicar, definirEstado, descreverMarcacao, estaMarcado, type ModoPintura } from "./marcacoes";
+import { ProcedimentosGerais } from "./components/ProcedimentosGerais";
+import { SinalEstado } from "./components/SinalEstado";
+import { aplicar, definirEstado, descreverMarcacao, estaMarcado, nomeDaMarcacao, type ModoPintura, type Pincel, type ProcedimentoEscolhido } from "./marcacoes";
 
 const SUAVE = [0.22, 1, 0.36, 1] as const;
 const LIMITE_HISTORICO = 80;
@@ -51,6 +56,12 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
   const [rascunho, setRascunho] = useState<DadosOdontograma | null>(null);
   const [ferramenta, setFerramenta] = useState<CondicaoId | null>(null);
   const [estado, setEstado] = useState<Estado>("planejado");
+  /** Procedimento dos Serviços escolhido na barra. */
+  const [procedimento, setProcedimento] = useState<ProcedimentoEscolhido | null>(null);
+  /** "Feito em" (para lançar tratamentos anteriores) e "outro consultório". */
+  const [dataFeito, setDataFeito] = useState(hojeIso);
+  const [externo, setExterno] = useState(false);
+  const [seletorAberto, setSeletorAberto] = useState(false);
   const [selecionado, setSelecionado] = useState<number | null>(null);
   const [pendente, setPendente] = useState(false);
   const [, setVersaoHistorico] = useState(0);
@@ -155,25 +166,57 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
   const fileiras = useMemo(() => fileirasPara(denticao, idade, dentesMarcados), [denticao, idade, dentesMarcados]);
   const vagas = fileiras.flatMap((fileira) => fileira.vagas).filter((vaga) => vaga !== null);
   const ordemDentes = vagas.map((vaga) => vaga.dente);
-  const aNascer = vagas.filter((vaga) => vaga.futuro).length;
   const foraDaBoca = new Set((rascunho?.marcacoes ?? []).filter((marcacao) => marcacao.condicao === "ausente" || (marcacao.condicao === "extracao" && marcacao.estado === "realizado")).map((marcacao) => marcacao.dente));
-  const naBoca = vagas.filter((vaga) => !vaga.futuro && !foraDaBoca.has(vaga.dente)).length;
+  const naBoca = vagas.filter((vaga) => !foraDaBoca.has(vaga.dente)).length;
+
+  /** O "pincel" atual: condição + a fazer/feito (+ data e onde, se feito). */
+  const pincelDe = (condicao: CondicaoId, escolhido: ProcedimentoEscolhido | null = procedimento): Pincel => ({ condicao, estado, procedimento: escolhido, data: dataFeito, externo });
 
   /* ---------- Pintar (clicar ou arrastar) ---------- */
   function pintar(dente: number, face: Face | null, inicio: boolean) {
     if (!ferramenta || !atual.current) return;
-    if (CONDICAO_POR_ID.get(ferramenta)?.alvo === "face" && !face) return;
+    const alvo = CONDICAO_POR_ID.get(ferramenta)?.alvo;
+    if (alvo === "face" && !face) return;
+    if (ferramenta === "procedimento" && !procedimento) {
+      setSeletorAberto(true);
+      return;
+    }
+    const pincel = pincelDe(ferramenta);
     if (inicio) {
-      modoPintura.current = estaMarcado(atual.current.marcacoes, dente, ferramenta, estado, face) ? "desmarcar" : "marcar";
+      // Saiu de um campo (ex.: data do "feito"): o teclado (Esc, 1–9) volta a valer
+      const focado = document.activeElement;
+      if (focado instanceof HTMLInputElement || focado instanceof HTMLTextAreaElement) focado.blur();
+      modoPintura.current = estaMarcado(atual.current.marcacoes, dente, pincel, face) ? "desmarcar" : "marcar";
       setSelecionado(dente);
     }
-    mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, dente, ferramenta, estado, face, modoPintura.current) }), inicio);
+    mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, dente, pincel, face, modoPintura.current) }), inicio);
   }
 
   function aplicarNoDente(condicao: CondicaoId) {
     if (selecionado === null || !atual.current) return;
-    const modo: ModoPintura = estaMarcado(atual.current.marcacoes, selecionado, condicao, estado, null) ? "desmarcar" : "marcar";
-    mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, selecionado, condicao, estado, null, modo) }));
+    const pincel = pincelDe(condicao);
+    const modo: ModoPintura = estaMarcado(atual.current.marcacoes, selecionado, pincel, null) ? "desmarcar" : "marcar";
+    mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, selecionado, pincel, null, modo) }));
+  }
+
+  function aplicarProcedimentoNoDente(escolhido: ProcedimentoEscolhido) {
+    if (selecionado === null) return;
+    const pincel = pincelDe("procedimento", escolhido);
+    mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, selecionado, pincel, null, "marcar") }));
+    notificar.sucesso(`${escolhido.nome} no dente ${selecionado}`, { descricao: estado === "realizado" ? "Lançado como feito" : "Lançado como a fazer", icone: IconeDente, duracao: 3000 });
+  }
+
+  /** Boca toda / arcada: limpeza, clareamento ou procedimento dos Serviços. */
+  function lancarGeral(condicao: CondicaoId, regiao: Regiao, escolhido?: ProcedimentoEscolhido) {
+    const pincel = pincelDe(condicao, escolhido ?? null);
+    const anterior = mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, 0, pincel, null, "marcar", regiao) }));
+    if (!anterior) return;
+    const nome = escolhido?.nome ?? CONDICAO_POR_ID.get(condicao)?.nome ?? "Procedimento";
+    notificar.sucesso(`${nome} · ${REGIOES[regiao].nome.toLowerCase()}`, { descricao: estado === "realizado" ? "Lançado como feito" : "Lançado como a fazer", icone: IconeDente, duracao: 3000 });
+  }
+
+  function editarMarcacao(marcacao: Marcacao, edicao: EdicaoMarcacao) {
+    mudar((dados) => ({ ...dados, marcacoes: dados.marcacoes.map((item) => (item.id === marcacao.id ? { ...item, ...edicao } : item)) }), "observacao" in edicao ? false : true);
   }
 
   function navegar(passo: -1 | 1) {
@@ -224,9 +267,10 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
   function excluirMarcacoes(ids: Set<string>) {
     const anterior = mudar((dados) => ({ ...dados, marcacoes: dados.marcacoes.filter((marcacao) => !ids.has(marcacao.id)) }));
     if (!anterior) return;
+    const excluidas = anterior.marcacoes.filter((marcacao) => ids.has(marcacao.id));
     notificar.desfazer({
       titulo: ids.size === 1 ? "Marcação excluída" : `${ids.size} marcações excluídas`,
-      descricao: paciente.nome,
+      descricao: ids.size === 1 && excluidas[0] ? nomeDaMarcacao(excluidas[0]) : paciente.nome,
       aoDesfazer: () => restaurar(anterior),
       textoDesfeito: ids.size === 1 ? "Marcação de volta!" : "Marcações de volta!",
     });
@@ -258,6 +302,10 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
         evento.preventDefault();
         const escolhida = CONDICOES[indice]!.id;
         setFerramenta((anterior) => (anterior === escolhida ? null : escolhida));
+      } else if (evento.key === TECLA_PROCEDIMENTO) {
+        evento.preventDefault();
+        if (procedimento && ferramenta !== "procedimento") setFerramenta("procedimento");
+        else setSeletorAberto(true);
       } else if (evento.key === "Escape") {
         if (ferramenta) setFerramenta(null);
         else setSelecionado(null);
@@ -288,16 +336,8 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
         </span>
         <span className="text-[12.5px] text-texto-suave">
           <b className="font-semibold text-texto tabular-nums">{naBoca}</b> na boca
-          {aNascer > 0 && (
-            <>
-              {" · "}
-              <span className="inline-flex items-center gap-1 text-sucesso">
-                <Sprout className="size-3.5" /> {aNascer} a nascer
-              </span>
-            </>
-          )}
           {" · "}
-          <b className="font-semibold text-perigo tabular-nums">{totais.aFazer}</b> a fazer · <b className="font-semibold text-info tabular-nums">{totais.feitos}</b> feitos
+          <span className="inline-flex items-center gap-1.5"><SinalEstado estado="planejado" /><b className="font-semibold text-estado-fazer tabular-nums">{totais.aFazer}</b> a fazer</span>{" · "}<span className="inline-flex items-center gap-1.5"><SinalEstado estado="realizado" /><b className="font-semibold text-estado-feito tabular-nums">{totais.feitos}</b> feitos</span>
         </span>
 
         <div className="ml-auto flex items-center gap-1.5">
@@ -318,8 +358,16 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
         ferramenta={ferramenta}
         estado={estado}
         denticao={denticao}
+        procedimento={procedimento}
+        dataFeito={dataFeito}
+        externo={externo}
+        seletorAberto={seletorAberto}
         aoFerramenta={setFerramenta}
         aoEstado={setEstado}
+        aoProcedimento={setProcedimento}
+        aoDataFeito={setDataFeito}
+        aoExterno={setExterno}
+        aoAbrirSeletor={setSeletorAberto}
         aoDenticao={(nova) => mudar((dados) => ({ ...dados, denticao: nova === "idade" ? null : nova }))}
       />
 
@@ -331,6 +379,14 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
           transition={{ duration: 0.4, delay: 0.05, ease: SUAVE }}
           className="min-w-0 space-y-3 rounded-2xl border border-borda bg-superficie/80 p-3 backdrop-blur-sm sm:p-4"
         >
+          <ProcedimentosGerais
+            marcacoes={rascunho.marcacoes}
+            estado={estado}
+            aoLancar={lancarGeral}
+            aoAlternarEstado={(marcacao) => definirEstadoDe(new Set([marcacao.id]), marcacao.estado === "planejado" ? "realizado" : "planejado")}
+            aoRemover={(marcacao) => excluirMarcacoes(new Set([marcacao.id]))}
+          />
+
           <div className="overflow-x-auto">
             <div className="min-w-160">
               <MapaDentes
@@ -384,7 +440,6 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
               ) : (
                 <PainelDente
                   dente={selecionado}
-                  futuro={vagas.find((vaga) => vaga.dente === selecionado)?.futuro ?? false}
                   marcacoes={rascunho.marcacoes}
                   nota={rascunho.notas[String(selecionado)] ?? ""}
                   ferramenta={ferramenta}
@@ -392,8 +447,9 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
                   aoPintarFace={(face, inicio) => pintar(selecionado, face, inicio)}
                   aoEscolherFerramenta={setFerramenta}
                   aoAplicarNoDente={aplicarNoDente}
+                  aoAplicarProcedimento={aplicarProcedimentoNoDente}
                   aoAlternarEstado={(marcacao) => definirEstadoDe(new Set([marcacao.id]), marcacao.estado === "planejado" ? "realizado" : "planejado")}
-                  aoObservar={(marcacao, texto) => mudar((dados) => ({ ...dados, marcacoes: dados.marcacoes.map((item) => (item.id === marcacao.id ? { ...item, observacao: texto } : item)) }), false)}
+                  aoEditar={editarMarcacao}
                   aoRemover={(marcacao) => excluirMarcacoes(new Set([marcacao.id]))}
                   aoNota={(texto) =>
                     mudar((dados) => {
