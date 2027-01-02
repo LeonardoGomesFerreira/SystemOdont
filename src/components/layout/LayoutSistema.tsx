@@ -230,7 +230,7 @@ export const MENU_PACIENTES: ItemMenu[] = [
 export const MENU_GERAL: ItemMenu[] = [
   { rota: "/calendario", rotulo: "Calendário", icone: CalendarDays, detalhe: "Visão do mês e da semana" },
   { rota: "/chat", rotulo: "Chat", icone: MessageCircle, detalhe: "Conversas com pacientes" },
-  { rota: "/orcamentos", rotulo: "Orçamentos", icone: FileText, detalhe: "Propostas e aprovações" },
+  { rota: "/orcamentos", rotulo: "Orçamentos", icone: FileText, detalhe: "Funil e pagamentos" },
   { rota: "/documentos", rotulo: "Documentos", icone: FilePenLine, detalhe: "Receitas, atestados e declarações" },
   { rota: "/financeiro", rotulo: "Financeiro", icone: TrendingUp, detalhe: "Entradas por período", soAdministrador: true },
   { rota: "/servicos", rotulo: "Serviços", icone: Stethoscope, detalhe: "Procedimentos e valores" },

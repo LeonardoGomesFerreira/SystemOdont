@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock, PieChart, ReceiptText, Scale, Sun, TrendingDown, TrendingUp, Wallet, type LucideIcon } from "lucide-react";
 import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
-import { CATEGORIAS, faturamentoDe, fatiasDe, periodoDe, variacao, type Faturado, type TipoPeriodo } from "@/constants/financeiro";
+import { aReceberDe, CATEGORIAS, faturamentoDe, fatiasDe, periodoDe, variacao, type Faturado, type TipoPeriodo } from "@/constants/financeiro";
 import { FORMAS_PAGAMENTO } from "@/constants/orcamentos";
 import { assinaturaDoPerfil } from "@/pages/orcamentos/documento";
 import { excluirLancamentos, marcarPagos, restaurarLancamentos, type DadosLancamento, type Lancamento } from "@/services/lancamentos.service";
@@ -78,6 +78,7 @@ export function FinanceiroPage() {
 
   const hoje = hojeIso();
   const faturados = useMemo(() => faturamentoDe(orcamentos), [orcamentos]);
+  const aReceber = useMemo(() => aReceberDe(orcamentos), [orcamentos]);
   const periodo = useMemo(() => periodoDe(tipo, deslocamento, hoje), [tipo, deslocamento, hoje]);
   const atual = useMemo(() => numerosDe(periodo, faturados, lancamentos), [periodo, faturados, lancamentos]);
   const antes = useMemo(() => numerosDe(periodo.anterior, faturados, lancamentos), [periodo, faturados, lancamentos]);
@@ -191,7 +192,7 @@ export function FinanceiroPage() {
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: SUAVE }} className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Financeiro</h2>
-          <p className="mt-1 text-sm text-texto-suave">Como está a clínica no dia, na semana, no mês e no ano. Orçamento aprovado entra aqui sozinho.</p>
+          <p className="mt-1 text-sm text-texto-suave">Como está a clínica no dia, na semana, no mês e no ano. Orçamento fechado entra aqui sozinho.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <BotaoGerarPdf
@@ -282,7 +283,7 @@ export function FinanceiroPage() {
           cor="bg-sucesso/12 text-sucesso"
           apoio={
             qtdAprovados
-              ? `${qtdAprovados} ${qtdAprovados === 1 ? "orçamento aprovado" : "orçamentos aprovados"}${atual.avulsas.length ? ` + ${atual.avulsas.length} avulsas` : ""}`
+              ? `${qtdAprovados} ${qtdAprovados === 1 ? "recebimento de orçamento" : "recebimentos de orçamentos"}${atual.avulsas.length ? ` + ${atual.avulsas.length} avulsas` : ""}${aReceber.length ? ` · ${formatarReais(aReceber.reduce((soma, item) => soma + item.valor, 0))} a receber` : ""}`
               : atual.avulsas.length
                 ? `${atual.avulsas.length} entradas avulsas`
                 : "nada ainda"
@@ -340,7 +341,7 @@ export function FinanceiroPage() {
           <GraficoFluxo barras={barras} carregando={carregando} />
         </motion.section>
 
-        <OrcamentosAprovados itens={atual.aprovados} carregando={carregando} rotuloPeriodo={periodo.rotulo} />
+        <OrcamentosAprovados itens={atual.aprovados} aReceber={aReceber} carregando={carregando} rotuloPeriodo={periodo.rotulo} />
       </div>
 
       {/* ---------- Despesas: o que pagar e para onde vai o dinheiro ---------- */}

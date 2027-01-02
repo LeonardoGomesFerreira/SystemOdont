@@ -168,7 +168,8 @@ const ESTILO = `
   .tag { display: inline-flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.22em; color: #e8b949; }
   .num { font-size: 15px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .selo { letter-spacing: 0.06em; border-radius: 999px; padding: 2px 8px; font-size: 9.5px; }
-  .s-aprovado { background: #16a34a; color: #fff; }
+  .s-aprovado, .s-concluido { background: #16a34a; color: #fff; }
+  .s-analise { background: #0891b2; color: #fff; }
   .s-recusado { background: #dc2626; color: #fff; }
   .s-vencido { background: #64748b; color: #fff; }
   .faixa { height: 3px; margin: 10px 0 16px; border-radius: 3px; background: linear-gradient(90deg, #e8b949, #b8862b 60%, transparent); }

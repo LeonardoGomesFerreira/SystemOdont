@@ -282,7 +282,7 @@ export function PainelPage() {
   const carregandoDinheiro = carregandoOrcamentos || carregandoLancamentos;
   // Funcionário não vê valores do financeiro: no lugar, os orçamentos em aberto
   const administrador = ehAdministrador(useAuthStore((estado) => estado.consultorio?.papel));
-  const orcamentosAbertos = useMemo(() => orcamentos.filter((item) => situacaoDe(item.status, item.validade) === "pendente").length, [orcamentos]);
+  const orcamentosAbertos = useMemo(() => orcamentos.filter((item) => { const situacao = situacaoDe(item.status, item.validade); return situacao === "pendente" || situacao === "analise"; }).length, [orcamentos]);
   const faturamento = useMemo(() => {
     const hoje = hojeIso();
     const mes = hoje.slice(0, 7);
@@ -429,7 +429,7 @@ export function PainelPage() {
         <CartaoIndicador
           rotulo="Faturamento do mês"
           valor={faturamento.atual > 0 ? dinheiro.format(faturamento.atual / 100) : "—"}
-          apoio={faturamento.atual > 0 ? (faturamento.aprovados ? `${plural(faturamento.aprovados, "orçamento")} ${faturamento.aprovados === 1 ? "aprovado" : "aprovados"} + avulsas` : "Entradas avulsas") : "Orçamentos aprovados entram aqui"}
+          apoio={faturamento.atual > 0 ? (faturamento.aprovados ? `${plural(faturamento.aprovados, "recebimento")} de orçamentos + avulsas` : "Entradas avulsas") : "Orçamentos fechados entram aqui"}
           tendencia={faturamento.atual > 0 ? faturamento.tendencia : null}
           rotuloTendencia="vs mês passado"
           icone={Wallet}

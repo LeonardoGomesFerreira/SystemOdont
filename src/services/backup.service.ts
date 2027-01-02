@@ -321,7 +321,7 @@ function historico(backup: Backup): Acontecimento[] {
   for (const { dados } of backup.colecoes.orcamentos) {
     const tempo = quando("", "", dados.criadoEm);
     const status = texto(dados.status);
-    lista.push({ pacienteId: texto(dados.pacienteId), ...tempo, tipo: "Orçamento", descricao: nomes(dados.itens), situacao: status === "aprovado" ? "Aprovado" : status === "recusado" ? "Recusado" : "Pendente" });
+    lista.push({ pacienteId: texto(dados.pacienteId), ...tempo, tipo: "Orçamento", descricao: nomes(dados.itens), situacao: status === "aprovado" ? "Fechado" : status === "concluido" ? "Concluído" : status === "analise" ? "Em análise" : status === "recusado" ? "Recusado" : "Em aberto" });
   }
   for (const { dados } of backup.colecoes.documentos) {
     const tempo = quando(texto(dados.data), "", dados.criadoEm);

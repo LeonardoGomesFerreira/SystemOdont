@@ -22,7 +22,7 @@ export async function gerarPdfOrcamento(orcamento: DocumentoOrcamento, assinatur
   // Selo da situação (aprovado, recusado...)
   if (orcamento.situacao !== "pendente") {
     const rotulo = SITUACOES[orcamento.situacao].rotulo.toUpperCase();
-    const cor = orcamento.situacao === "aprovado" ? CORES.verde : orcamento.situacao === "recusado" ? CORES.perigo : CORES.apagado;
+    const cor = orcamento.situacao === "aprovado" || orcamento.situacao === "concluido" ? CORES.verde : orcamento.situacao === "recusado" ? CORES.perigo : CORES.apagado;
     folha.fonte(8, "bold", cor);
     const largura = doc.getTextWidth(rotulo) + 6;
     doc.setDrawColor(...cor);

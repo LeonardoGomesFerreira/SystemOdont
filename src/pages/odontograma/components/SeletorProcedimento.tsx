@@ -2,11 +2,16 @@
  * Escolher um procedimento para lançar no odontograma: qualquer serviço do
  * catálogo (Serviços) ou um nome digitado na hora.
  *
+ * Anteriores x posteriores: com um dente escolhido, os serviços daquele grupo
+ * aparecem primeiro (com o preço cadastrado); os do outro grupo ficam recolhidos.
+ *
  * Teclado: digite para buscar, ↑ ↓ para andar, Enter escolhe, Esc fecha.
  */
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Popover } from "radix-ui";
-import { Plus, Search, Stethoscope } from "lucide-react";
+import { ChevronDown, Plus, Search, Stethoscope } from "lucide-react";
+import { grupoDoDente, NOME_GRUPO, type GrupoDente } from "@/constants/odontograma";
+import type { Servico } from "@/services/servicos.service";
 import { Link } from "react-router";
 import { useServicos } from "@/stores/servicos.store";
 import { cn } from "@/utils/classes";
@@ -23,19 +28,78 @@ interface SeletorProcedimentoProps {
   children: ReactNode;
   titulo?: string;
   align?: "start" | "center" | "end";
+  /** Dente onde vai ser lançado (separa anteriores de posteriores). 0 = boca toda. */
+  dente?: number;
 }
 
-export function SeletorProcedimento({ aberto, aoAbrir, aoEscolher, children, titulo = "Lançar procedimento", align = "start" }: SeletorProcedimentoProps) {
+type Linha = { tipo: "titulo"; rotulo: string; apoio?: string } | { tipo: "servico"; servico: Servico; indice: number; fora: boolean };
+
+const ORDEM_GRUPO: Record<Servico["dentes"], number> = { anteriores: 0, posteriores: 1, todos: 2 };
+
+export function SeletorProcedimento({ aberto, aoAbrir, aoEscolher, children, titulo = "Lançar procedimento", align = "start", dente }: SeletorProcedimentoProps) {
   const { servicos, carregando } = useServicos();
   const [busca, setBusca] = useState("");
   const [ativo, setAtivo] = useState(0);
+  const [verOutros, setVerOutros] = useState(false);
   const lista = useRef<HTMLUListElement>(null);
 
   const termo = semAcento(busca);
-  const achados = useMemo(
-    () => servicos.filter((servico) => !termo || semAcento(servico.nome).includes(termo) || semAcento(servico.categoria).includes(termo)).slice(0, 60),
-    [servicos, termo],
-  );
+  const grupo: GrupoDente | null = dente && dente > 0 ? grupoDoDente(dente) : null;
+  const temGrupos = servicos.some((servico) => servico.dentes !== "todos");
+
+  /** Linhas do menu: títulos de seção + serviços (só os serviços têm índice de teclado). */
+  const { linhas, achados, escondidos } = useMemo(() => {
+    const filtrados = servicos.filter((servico) => !termo || semAcento(servico.nome).includes(termo) || semAcento(servico.categoria).includes(termo));
+    const linhas: Linha[] = [];
+    const achados: Servico[] = [];
+    const por = (servico: Servico, fora = false) => {
+      if (achados.length >= 80) return;
+      linhas.push({ tipo: "servico", servico, indice: achados.length, fora });
+      achados.push(servico);
+    };
+
+    if (!temGrupos) {
+      filtrados.forEach((servico) => por(servico));
+      return { linhas, achados, escondidos: 0 };
+    }
+
+    if (grupo) {
+      // Dente escolhido: primeiro os do grupo dele, depois "todos os dentes", e os do outro grupo recolhidos
+      const doGrupo = filtrados.filter((servico) => servico.dentes === grupo);
+      const gerais = filtrados.filter((servico) => servico.dentes === "todos");
+      const outros = filtrados.filter((servico) => servico.dentes !== grupo && servico.dentes !== "todos");
+      if (doGrupo.length) {
+        linhas.push({ tipo: "titulo", rotulo: `Para dentes ${NOME_GRUPO[grupo].plural.toLowerCase()}`, apoio: `dente ${dente}` });
+        doGrupo.forEach((servico) => por(servico));
+      }
+      if (gerais.length) {
+        linhas.push({ tipo: "titulo", rotulo: "Todos os dentes" });
+        gerais.forEach((servico) => por(servico));
+      }
+      // Buscando, mostra tudo; sem busca, o outro grupo fica num "ver mais"
+      if (outros.length && (verOutros || termo)) {
+        linhas.push({ tipo: "titulo", rotulo: `Só para ${grupo === "anteriores" ? "posteriores" : "anteriores"}`, apoio: "não é o grupo deste dente" });
+        outros.forEach((servico) => por(servico, true));
+      }
+      return { linhas, achados, escondidos: verOutros || termo ? 0 : outros.length };
+    }
+
+    // Sem dente (barra de ferramentas / boca toda): separado por grupo
+    const ordenados = [...filtrados].sort((a, b) => ORDEM_GRUPO[a.dentes] - ORDEM_GRUPO[b.dentes]);
+    let atual: Servico["dentes"] | null = null;
+    for (const servico of ordenados) {
+      if (servico.dentes !== atual) {
+        atual = servico.dentes;
+        linhas.push(
+          atual === "todos"
+            ? { tipo: "titulo", rotulo: "Todos os dentes" }
+            : { tipo: "titulo", rotulo: NOME_GRUPO[atual].plural, apoio: NOME_GRUPO[atual].dentes },
+        );
+      }
+      por(servico, dente === 0 && servico.dentes !== "todos");
+    }
+    return { linhas, achados, escondidos: 0 };
+  }, [servicos, termo, grupo, dente, temGrupos, verOutros]);
   const podeDigitar = busca.trim().length > 1 && !servicos.some((servico) => semAcento(servico.nome) === termo);
   const total = achados.length + (podeDigitar ? 1 : 0);
 
@@ -43,6 +107,7 @@ export function SeletorProcedimento({ aberto, aoAbrir, aoEscolher, children, tit
     aoEscolher(procedimento);
     setBusca("");
     setAtivo(0);
+    setVerOutros(false);
     aoAbrir(false);
   }
 
@@ -70,7 +135,10 @@ export function SeletorProcedimento({ aberto, aoAbrir, aoEscolher, children, tit
       open={aberto}
       onOpenChange={(valor) => {
         aoAbrir(valor);
-        if (!valor) setBusca("");
+        if (!valor) {
+          setBusca("");
+          setVerOutros(false);
+        }
       }}
     >
       <Popover.Trigger asChild>{children}</Popover.Trigger>
@@ -118,28 +186,58 @@ export function SeletorProcedimento({ aberto, aoAbrir, aoEscolher, children, tit
                 )}
               </li>
             )}
-            {achados.map((servico, indice) => (
-              <li key={servico.id}>
+            {linhas.map((linha, posicao) => {
+              if (linha.tipo === "titulo")
+                return (
+                  <li key={`t${posicao}`} className={cn("flex items-baseline gap-2 px-2.5 pb-1 text-[10.5px] font-bold tracking-[0.12em] text-texto-apagado uppercase", posicao > 0 ? "mt-1.5 border-t border-borda pt-2.5" : "pt-1")}>
+                    <span>{linha.rotulo}</span>
+                    {linha.apoio && <span className="truncate font-medium tracking-normal normal-case">{linha.apoio}</span>}
+                  </li>
+                );
+              const { servico, indice, fora } = linha;
+              return (
+                <li key={servico.id}>
+                  <button
+                    type="button"
+                    data-indice={indice}
+                    role="option"
+                    aria-selected={ativo === indice}
+                    onMouseEnter={() => setAtivo(indice)}
+                    onClick={() => escolherIndice(indice)}
+                    className={cn("flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors", ativo === indice ? "bg-white/7" : "hover:bg-white/4", fora && "opacity-60")}
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ouro/10 text-ouro">
+                      <Stethoscope className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-[13px] font-semibold text-texto">{servico.nome}</span>
+                        {servico.dentes !== "todos" && (
+                          <span className="shrink-0 rounded-full border border-ciano/30 bg-ciano/10 px-1.5 text-[9.5px] font-bold tracking-wide text-ciano uppercase">
+                            {servico.dentes === "anteriores" ? "Ant." : "Post."}
+                          </span>
+                        )}
+                      </span>
+                      {servico.categoria && <span className="block truncate text-[11px] text-texto-apagado">{servico.categoria}</span>}
+                    </span>
+                    <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", servico.valorCentavos > 0 ? "text-ouro-claro" : "text-texto-apagado")}>
+                      {servico.valorCentavos > 0 ? formatarReais(servico.valorCentavos) : "sem valor"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+            {escondidos > 0 && (
+              <li>
                 <button
                   type="button"
-                  data-indice={indice}
-                  role="option"
-                  aria-selected={ativo === indice}
-                  onMouseEnter={() => setAtivo(indice)}
-                  onClick={() => escolherIndice(indice)}
-                  className={cn("flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors", ativo === indice ? "bg-white/7" : "hover:bg-white/4")}
+                  onClick={() => setVerOutros(true)}
+                  className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[12px] font-semibold text-texto-suave transition hover:bg-white/4 hover:text-texto"
                 >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-ouro/10 text-ouro">
-                    <Stethoscope className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-texto">{servico.nome}</span>
-                    {servico.categoria && <span className="block truncate text-[11px] text-texto-apagado">{servico.categoria}</span>}
-                  </span>
-                  {servico.valorCentavos > 0 && <span className="shrink-0 text-[11.5px] font-semibold text-texto-suave tabular-nums">{formatarReais(servico.valorCentavos)}</span>}
+                  <ChevronDown className="size-3.5" /> Ver {escondidos} {escondidos === 1 ? "serviço" : "serviços"} só para {grupo === "anteriores" ? "posteriores" : "anteriores"}
                 </button>
               </li>
-            ))}
+            )}
             {podeDigitar && (
               <li>
                 <button

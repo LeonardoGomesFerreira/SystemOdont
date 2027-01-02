@@ -3,6 +3,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Dialog, Popover } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import { Banknote, Check, Lightbulb, PencilLine, Plus, Stethoscope, Tag, X } from "lucide-react";
+import { IconeDente } from "@/components/ui/IconeDente";
+import { NOME_GRUPO } from "@/constants/odontograma";
 import { useForm, useWatch } from "react-hook-form";
 import { notificar } from "@/utils/notificar";
 import { Botao } from "@/components/ui/Botao";
@@ -32,7 +34,14 @@ export const CATEGORIAS_EXEMPLO: { nome: string; exemplo: string }[] = [
   { nome: "Odontopediatria", exemplo: "Atendimento infantil" },
 ];
 
-const VAZIO: DadosFormServico = { nome: "", valor: "", categoria: "", duracao: "", descricao: "" };
+const VAZIO: DadosFormServico = { nome: "", valor: "", categoria: "", duracao: "", descricao: "", dentes: "todos" };
+
+/** Para quais dentes: o odontograma sugere o serviço certo para cada dente. */
+const OPCOES_DENTES: { valor: DadosFormServico["dentes"]; rotulo: string; dica: string }[] = [
+  { valor: "todos", rotulo: "Todos os dentes", dica: "Qualquer dente ou boca toda" },
+  { valor: "anteriores", rotulo: NOME_GRUPO.anteriores.plural, dica: NOME_GRUPO.anteriores.dentes },
+  { valor: "posteriores", rotulo: NOME_GRUPO.posteriores.plural, dica: NOME_GRUPO.posteriores.dentes },
+];
 
 function paraFormulario(servico: Servico | null): DadosFormServico {
   if (!servico) return VAZIO;
@@ -42,6 +51,7 @@ function paraFormulario(servico: Servico | null): DadosFormServico {
     categoria: servico.categoria,
     duracao: servico.duracaoMinutos ? String(servico.duracaoMinutos) : "",
     descricao: servico.descricao,
+    dentes: servico.dentes,
   };
 }
 
@@ -52,6 +62,7 @@ function paraBanco(dados: DadosFormServico): DadosServico {
     categoria: dados.categoria.trim(),
     duracaoMinutos: dados.duracao ? Number(dados.duracao) : null,
     descricao: dados.descricao.trim(),
+    dentes: dados.dentes,
   };
 }
 
@@ -93,9 +104,9 @@ export function FormServico({ aberto, servico, duplicando = false, categoriasEmU
     reset(duplicando ? { ...dados, nome: `${dados.nome} (cópia)` } : dados);
   }, [aberto, servico, duplicando, reset]);
 
-  const [nome, valor, categoria, duracao, descricao] = useWatch({
+  const [nome, valor, categoria, duracao, descricao, dentes] = useWatch({
     control,
-    name: ["nome", "valor", "categoria", "duracao", "descricao"],
+    name: ["nome", "valor", "categoria", "duracao", "descricao", "dentes"],
   });
 
   const [exemplosAbertos, setExemplosAbertos] = useState(false);
@@ -133,7 +144,7 @@ export function FormServico({ aberto, servico, duplicando = false, categoriasEmU
 
       if (cadastrarOutro) {
         // Mantém a categoria e a duração: quem cadastra vários costuma repetir
-        reset({ ...VAZIO, categoria: dados.categoria, duracao: dados.duracao });
+        reset({ ...VAZIO, categoria: dados.categoria, duracao: dados.duracao, dentes: dados.dentes });
         setTimeout(() => setFocus("nome"), 50);
       } else {
         aoFechar();
@@ -289,6 +300,40 @@ export function FormServico({ aberto, servico, duplicando = false, categoriasEmU
                       erro={errors.duracao?.message}
                     />
 
+                    {/* Para quais dentes */}
+                    <div>
+                      <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-texto-suave">
+                        <IconeDente className="size-3.5" /> Para quais dentes
+                      </p>
+                      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Para quais dentes">
+                        {OPCOES_DENTES.map((opcao) => {
+                          const ativa = dentes === opcao.valor;
+                          return (
+                            <button
+                              key={opcao.valor}
+                              type="button"
+                              role="radio"
+                              aria-checked={ativa}
+                              onClick={() => setValue("dentes", opcao.valor, { shouldDirty: true })}
+                              className={cn(
+                                "rounded-xl border px-3 py-2 text-left transition",
+                                ativa ? "border-ouro/45 bg-ouro/10" : "border-borda-forte bg-white/3 hover:border-ouro/30",
+                              )}
+                            >
+                              <span className={cn("flex items-center gap-1.5 text-[13px] font-semibold", ativa ? "text-ouro" : "text-texto")}>
+                                {ativa && <Check className="size-3.5" strokeWidth={3} />}
+                                {opcao.rotulo}
+                              </span>
+                              <span className="block truncate text-[11px] text-texto-apagado">{opcao.dica}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-1.5 text-[11.5px] text-texto-apagado">
+                        Preço diferente para anteriores e posteriores? Cadastre dois serviços (ex.: “Restauração anterior” e “Restauração posterior”) — o odontograma escolhe o certo pelo dente.
+                      </p>
+                    </div>
+
                     <CampoTexto
                       rotulo="Descrição"
                       opcional
@@ -309,7 +354,7 @@ export function FormServico({ aberto, servico, duplicando = false, categoriasEmU
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{nome.trim() || "Nome do procedimento"}</p>
                         <p className="truncate text-xs text-texto-suave">
-                          {[categoria.trim() || "Sem categoria", formatarDuracao(Number(duracao)) || null].filter(Boolean).join(" · ")}
+                          {[categoria.trim() || "Sem categoria", formatarDuracao(Number(duracao)) || null, dentes !== "todos" ? NOME_GRUPO[dentes].plural : null].filter(Boolean).join(" · ")}
                         </p>
                       </div>
                       <p className="shrink-0 text-base font-bold text-ouro-claro tabular-nums">{formatarReais(centavos)}</p>

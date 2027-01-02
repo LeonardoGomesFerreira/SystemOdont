@@ -15,7 +15,7 @@ export interface LinhaRelatorioOrcamento {
   totais: Totais;
 }
 
-const TOM: Record<SituacaoOrcamento, Tom> = { pendente: "aviso", aprovado: "verde", recusado: "perigo", vencido: "suave" };
+const TOM: Record<SituacaoOrcamento, Tom> = { pendente: "aviso", analise: "normal", aprovado: "ouro", concluido: "verde", recusado: "perigo", vencido: "suave" };
 
 function procedimentos(orcamento: Orcamento): string {
   const nomes = orcamento.itens.map((item) => `${item.quantidade > 1 ? `${item.quantidade}x ` : ""}${item.descricao}${item.dente !== null ? ` (${item.dente})` : ""}`);
@@ -38,8 +38,8 @@ export function pdfListaDeOrcamentos(linhas: LinhaRelatorioOrcamento[], recorte:
         tipo: "numeros",
         itens: [
           { rotulo: "Orçamentos", valor: String(linhas.length), apoio: formatarReais(total) },
-          { rotulo: "Em aberto", valor: formatarReais(soma("pendente")), apoio: `${conta("pendente")} aguardando`, tom: "aviso" },
-          { rotulo: "Aprovados", valor: formatarReais(soma("aprovado")), apoio: `${conta("aprovado")} aprovados`, tom: "verde" },
+          { rotulo: "Em aberto / análise", valor: formatarReais(soma("pendente") + soma("analise")), apoio: `${conta("pendente")} em aberto · ${conta("analise")} em análise`, tom: "aviso" },
+          { rotulo: "Fechados / concluídos", valor: formatarReais(soma("aprovado") + soma("concluido")), apoio: `${conta("aprovado")} em tratamento · ${conta("concluido")} concluídos`, tom: "verde" },
           { rotulo: "Recusados / vencidos", valor: formatarReais(soma("recusado") + soma("vencido")), apoio: `${conta("recusado") + conta("vencido")} no total`, tom: "suave" },
         ],
       },
@@ -59,7 +59,7 @@ export function pdfListaDeOrcamentos(linhas: LinhaRelatorioOrcamento[], recorte:
           procedimentos(orcamento),
           orcamento.criadoEm ? orcamento.criadoEm.toLocaleDateString("pt-BR") : "—",
           { texto: SITUACOES[situacao].rotulo, tom: TOM[situacao], negrito: true },
-          { texto: [formatarReais(totais.total), situacao === "pendente" && orcamento.validade ? `até ${isoParaDataBr(orcamento.validade)}` : ""].filter(Boolean).join("\n") },
+          { texto: [formatarReais(totais.total), (situacao === "pendente" || situacao === "analise") && orcamento.validade ? `até ${isoParaDataBr(orcamento.validade)}` : ""].filter(Boolean).join("\n") },
         ]),
         total: linhas.length > 1 ? ["", `${linhas.length} orçamentos`, "", "", "", formatarReais(total)] : undefined,
         vazio: "Nenhum orçamento nesta lista.",

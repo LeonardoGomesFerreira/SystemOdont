@@ -15,6 +15,8 @@ export const servicoSchema = z.object({
     error: "A duração máxima é 24 horas.",
   }),
   descricao: z.string().trim().max(300, { error: "Use no máximo 300 caracteres." }),
+  /** Para quais dentes o procedimento vale (o odontograma usa para sugerir o certo). */
+  dentes: z.enum(["todos", "anteriores", "posteriores"]),
 });
 
 export type DadosFormServico = z.infer<typeof servicoSchema>;

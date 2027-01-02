@@ -7,6 +7,9 @@ import { COR_CONDICAO, CONDICAO_POR_ID, ESTADOS, letraDaFace, PROCEDIMENTO, REGI
 import type { Marcacao } from "@/services/odontogramas.service";
 import { isoParaDataBr } from "@/utils/brasil";
 import { cn } from "@/utils/classes";
+import { formatarReais } from "@/utils/dinheiro";
+import { valorDaMarcacao } from "@/pages/orcamentos/itens";
+import { useServicos } from "@/stores/servicos.store";
 import { SinalEstado } from "./SinalEstado";
 import { nomeDaMarcacao, nomeDoLugar, ORDEM_FACES, ordenarMarcacoes, quandoDaMarcacao } from "../marcacoes";
 
@@ -17,7 +20,7 @@ interface PlanoTratamentoProps {
   aoSelecionarDente: (dente: number) => void;
   aoDefinirEstado: (ids: Set<string>, estado: Estado) => void;
   aoExcluir: (ids: Set<string>) => void;
-  /** Mostra o botão "Orçar" (abre um orçamento com os itens a fazer). */
+  /** Mostra o botão "Orçamento" (orçamento do odontograma, só com os procedimentos lançados). */
   pacienteId?: string;
 }
 
@@ -26,6 +29,8 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
   const navegar = useNavigate();
   const [aba, setAba] = useState<Estado>("planejado");
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const { servicos } = useServicos();
+  const valores = useMemo(() => new Map(marcacoes.map((marcacao) => [marcacao.id, valorDaMarcacao(marcacao, servicos)])), [marcacoes, servicos]);
 
   const lista = useMemo(
     () => ordenarMarcacoes(marcacoes.filter((marcacao) => (CONDICAO_POR_ID.get(marcacao.condicao)?.semEstado ? aba === "realizado" : marcacao.estado === aba))),
@@ -35,6 +40,9 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
   const feitos = marcacoes.length - aFazer;
 
   const marcadosVisiveis = lista.filter((marcacao) => selecionados.has(marcacao.id));
+  const somaDe = (itens: Marcacao[]) => itens.reduce((soma, marcacao) => soma + (valores.get(marcacao.id) ?? 0), 0);
+  const totalLista = somaDe(lista.filter((marcacao) => !marcacao.externo));
+  const semValor = lista.filter((marcacao) => !CONDICAO_POR_ID.get(marcacao.condicao)?.semEstado && !marcacao.externo && !valores.get(marcacao.id)).length;
   const todos = lista.length > 0 && marcadosVisiveis.length === lista.length;
   const alguns = marcadosVisiveis.length > 0 && !todos;
 
@@ -67,11 +75,11 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
           {pacienteId && aFazer > 0 && (
             <button
               type="button"
-              onClick={() => navegar(`/orcamentos?novo=1&plano=1&paciente=${pacienteId}`)}
-              title="Criar orçamento com os itens a fazer"
+              onClick={() => navegar(`/orcamentos?novo=odontograma&paciente=${pacienteId}`)}
+              title="Orçamento do odontograma: só o paciente e os procedimentos lançados, com os valores dos Serviços"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ouro/35 bg-ouro/10 px-2.5 text-[12px] font-semibold text-ouro transition hover:bg-ouro/16"
             >
-              <FileText className="size-3.5" /> Orçar
+              <FileText className="size-3.5" /> Orçamento
             </button>
           )}
         </div>
@@ -134,6 +142,14 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
             <span className="text-[11px] font-bold tracking-[0.14em] text-texto-apagado uppercase">
               {lista.length} {lista.length === 1 ? "item" : "itens"}
             </span>
+            <span className="ml-auto text-right leading-tight">
+              <span className="block text-[13px] font-bold text-ouro-claro tabular-nums">{formatarReais(totalLista)}</span>
+              {semValor > 0 && (
+                <span className="block text-[10.5px] font-medium text-aviso" title="Cadastre o valor em Serviços para entrar no total">
+                  {semValor} sem valor
+                </span>
+              )}
+            </span>
           </div>
           <ul className="barra-fina flex-1 divide-y divide-borda overflow-y-auto">
             <AnimatePresence initial={false}>
@@ -185,6 +201,11 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
                       </span>
                     </button>
                     {!condicao.semEstado && (
+                      <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", marcacao.externo ? "text-texto-apagado line-through" : valores.get(marcacao.id) ? "text-texto-suave" : "text-texto-apagado")} title={marcacao.externo ? "Feito em outro consultório (não entra no total)" : undefined}>
+                        {valores.get(marcacao.id) ? formatarReais(valores.get(marcacao.id)!) : "—"}
+                      </span>
+                    )}
+                    {!condicao.semEstado && (
                       <button
                         type="button"
                         onClick={() => aoDefinirEstado(new Set([marcacao.id]), marcacao.estado === "planejado" ? "realizado" : "planejado")}
@@ -218,6 +239,7 @@ export function PlanoTratamento({ marcacoes, aoSelecionarDente, aoDefinirEstado,
           >
             <span className="mr-auto pl-1 text-[13px] font-semibold">
               <span className="text-ouro tabular-nums">{marcadosVisiveis.length}</span> {marcadosVisiveis.length === 1 ? "item" : "itens"}
+              <span className="ml-1.5 font-normal text-texto-apagado tabular-nums">{formatarReais(somaDe(marcadosVisiveis))}</span>
             </span>
             <button
               type="button"

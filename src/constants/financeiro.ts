@@ -17,7 +17,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { calcularTotais } from "@/constants/orcamentos";
+import { calcularTotais, foiFechado, recebimentoDe, valorLiquidoDoItem } from "@/constants/orcamentos";
 import type { Orcamento } from "@/services/orcamentos.service";
 import { deIso, hojeIso, paraIso, somarDias } from "@/utils/datas";
 
@@ -67,22 +67,58 @@ export function somarMeses(iso: string, meses: number): string {
 
 export interface Faturado {
   orcamento: Orcamento;
-  /** "AAAA-MM-DD": dia em que foi aprovado (é quando entra no financeiro). */
+  /** "AAAA-MM-DD": dia em que o dinheiro entra no financeiro. */
   data: string;
   total: number;
+  /** Pago por procedimento: quantos procedimentos foram pagos neste dia (senão, undefined = o orçamento inteiro). */
+  procedimentos?: number;
 }
 
-/** Todo orçamento aprovado entra no faturamento no dia da aprovação. */
+/**
+ * O que entra no faturamento:
+ *   - orçamento fechado (ou concluído): o total, no dia em que foi fechado;
+ *   - se o paciente paga por procedimento: cada procedimento pago, no dia do pagamento.
+ */
 export function faturamentoDe(orcamentos: Orcamento[]): Faturado[] {
+  const lista: Faturado[] = [];
+  for (const orcamento of orcamentos) {
+    if (!foiFechado(orcamento.status)) continue;
+    const totais = calcularTotais(orcamento.itens, orcamento.desconto, orcamento.pagamento);
+    if (totais.total <= 0) continue;
+    if (!orcamento.pagarPorProcedimento) {
+      lista.push({ orcamento, data: paraIso(orcamento.decididoEm ?? orcamento.criadoEm ?? new Date()), total: totais.total });
+      continue;
+    }
+    const porDia = new Map<string, { total: number; procedimentos: number }>();
+    for (const item of orcamento.itens) {
+      if (!item.pagoEm) continue;
+      const dia = porDia.get(item.pagoEm) ?? { total: 0, procedimentos: 0 };
+      dia.total += valorLiquidoDoItem(item, totais);
+      dia.procedimentos += 1;
+      porDia.set(item.pagoEm, dia);
+    }
+    for (const [data, dia] of porDia) if (dia.total > 0) lista.push({ orcamento, data, total: dia.total, procedimentos: dia.procedimentos });
+  }
+  return lista.sort((a, b) => b.data.localeCompare(a.data));
+}
+
+export interface AReceber {
+  orcamento: Orcamento;
+  valor: number;
+  pagos: number;
+  itens: number;
+}
+
+/** Orçamentos fechados pagos por procedimento que ainda têm procedimento sem pagar. */
+export function aReceberDe(orcamentos: Orcamento[]): AReceber[] {
   return orcamentos
-    .filter((orcamento) => orcamento.status === "aprovado")
-    .map((orcamento) => ({
-      orcamento,
-      data: paraIso(orcamento.decididoEm ?? orcamento.criadoEm ?? new Date()),
-      total: calcularTotais(orcamento.itens, orcamento.desconto, orcamento.pagamento).total,
-    }))
-    .filter((item) => item.total > 0)
-    .sort((a, b) => b.data.localeCompare(a.data));
+    .filter((orcamento) => foiFechado(orcamento.status) && orcamento.pagarPorProcedimento)
+    .map((orcamento) => {
+      const recebimento = recebimentoDe(orcamento.itens, calcularTotais(orcamento.itens, orcamento.desconto, orcamento.pagamento));
+      return { orcamento, valor: recebimento.aReceber, pagos: recebimento.itensPagos, itens: recebimento.itens };
+    })
+    .filter((item) => item.valor > 0)
+    .sort((a, b) => b.valor - a.valor);
 }
 
 /* ------------------------------------------------------------------ */

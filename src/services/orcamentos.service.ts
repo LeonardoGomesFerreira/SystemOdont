@@ -9,12 +9,15 @@ import { doc, serverTimestamp, type Timestamp } from "firebase/firestore";
 import { setDoc, updateDoc, writeBatch } from "@/services/firebase/gravacao";
 import {
   DIAS_DE_VALIDADE,
+  emNegociacao,
   FORMAS_PAGAMENTO,
+  TODOS_STATUS,
   type Desconto,
   type FormaPagamento,
   type ItemOrcamento,
   type Pagamento,
   type StatusOrcamento,
+  type TipoOrcamento,
 } from "@/constants/orcamentos";
 import { db } from "@/services/firebase/conexao";
 import { minhaColecao } from "@/services/firebase/dados";
@@ -30,19 +33,25 @@ export interface Orcamento {
   desconto: Desconto;
   pagamento: Pagamento;
   status: StatusOrcamento;
+  /** "odontograma" = feito a partir do odontograma do paciente; "avulso" = montado à mão. */
+  tipo: TipoOrcamento;
+  /** O paciente paga procedimento por procedimento (marca o que já foi pago, item a item). */
+  pagarPorProcedimento: boolean;
   /** "AAAA-MM-DD": até quando o preço vale. */
   validade: string;
   observacoes: string;
-  /** Quando foi aprovado ou recusado. */
+  /** Quando foi fechado (aprovado) ou recusado. */
   decididoEm: Date | null;
+  /** Quando o tratamento foi concluído. */
+  concluidoEm: Date | null;
   criadoEm: Date | null;
   atualizadoEm: Date | null;
 }
 
-export type DadosOrcamento = Omit<Orcamento, "id" | "decididoEm" | "criadoEm" | "atualizadoEm">;
+export type DadosOrcamento = Omit<Orcamento, "id" | "decididoEm" | "concluidoEm" | "criadoEm" | "atualizadoEm">;
 
 const COLECAO = "orcamentos";
-const STATUS: StatusOrcamento[] = ["pendente", "aprovado", "recusado"];
+const STATUS: StatusOrcamento[] = TODOS_STATUS;
 
 export const novaValidade = () => somarDias(hojeIso(), DIAS_DE_VALIDADE);
 
@@ -67,6 +76,7 @@ function lerItem(bruto: Record<string, unknown>, indice: number): ItemOrcamento 
     valorCentavos: typeof bruto.valorCentavos === "number" ? Math.round(bruto.valorCentavos) : Math.round(numero(bruto.valor) * 100),
     origem: bruto.origem === "plano" || bruto.origem === "servico" ? bruto.origem : "manual",
     marcacaoId: texto(bruto.marcacaoId) || null,
+    pagoEm: /^\d{4}-\d{2}-\d{2}$/.test(texto(bruto.pagoEm)) ? texto(bruto.pagoEm) : "",
   };
 }
 
@@ -101,9 +111,12 @@ export function lerOrcamento(id: string, dados: Record<string, unknown>): Orcame
     desconto,
     pagamento: { forma, parcelas: Math.min(24, Math.max(1, Math.round(numero(pagamentoBruto.parcelas)) || 1)), entradaCentavos: Math.round(numero(pagamentoBruto.entradaCentavos)) },
     status: STATUS.includes(dados.status as StatusOrcamento) ? (dados.status as StatusOrcamento) : "pendente",
+    tipo: dados.tipo === "odontograma" ? "odontograma" : "avulso",
+    pagarPorProcedimento: dados.pagarPorProcedimento === true,
     validade: texto(dados.validade) || (criadoEm ? somarDias(paraIso(criadoEm), DIAS_DE_VALIDADE) : novaValidade()),
     observacoes: texto(dados.observacoes),
     decididoEm: data(dados.decididoEm),
+    concluidoEm: data(dados.concluidoEm),
     criadoEm,
     atualizadoEm: data(dados.atualizadoEm),
   };
@@ -113,12 +126,29 @@ export function lerOrcamento(id: string, dados: Record<string, unknown>): Orcame
 /* Gravação                                                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Datas que mudam com a etapa:
+ *   - decididoEm: quando saiu da negociação (fechou ou recusou). Ir de "Fechado" para
+ *     "Concluído" NÃO mexe nela (é a data que o financeiro usa).
+ *   - concluidoEm: quando foi concluído.
+ */
+function datasDaEtapa(novo: StatusOrcamento, anterior: StatusOrcamento | null): Record<string, unknown> {
+  const campos: Record<string, unknown> = {};
+  if (emNegociacao(novo)) campos.decididoEm = null;
+  else if (anterior === null || emNegociacao(anterior) || (novo === "recusado") !== (anterior === "recusado")) campos.decididoEm = serverTimestamp();
+  if (novo !== "concluido") campos.concluidoEm = null;
+  else if (anterior !== "concluido") campos.concluidoEm = serverTimestamp();
+  return campos;
+}
+
 /** Cria e devolve o id já gerado (a gravação segue em segundo plano). */
 export function criarOrcamento(dados: DadosOrcamento): { id: string; gravacao: Promise<void> } {
   const referencia = doc(minhaColecao(COLECAO));
   const gravacao = setDoc(referencia, {
     ...dados,
-    decididoEm: dados.status === "pendente" ? null : serverTimestamp(),
+    decididoEm: null,
+    concluidoEm: null,
+    ...datasDaEtapa(dados.status, null),
     criadoEm: serverTimestamp(),
     atualizadoEm: serverTimestamp(),
   });
@@ -128,7 +158,7 @@ export function criarOrcamento(dados: DadosOrcamento): { id: string; gravacao: P
 export function atualizarOrcamento(id: string, dados: DadosOrcamento, statusAnterior: StatusOrcamento): Promise<void> {
   return updateDoc(doc(minhaColecao(COLECAO), id), {
     ...dados,
-    ...(dados.status !== statusAnterior ? { decididoEm: dados.status === "pendente" ? null : serverTimestamp() } : {}),
+    ...(dados.status !== statusAnterior ? datasDaEtapa(dados.status, statusAnterior) : {}),
     atualizadoEm: serverTimestamp(),
   });
 }
@@ -137,7 +167,7 @@ export function atualizarOrcamento(id: string, dados: DadosOrcamento, statusAnte
 export function mudarStatus(lista: Orcamento[], status: StatusOrcamento): Promise<void> {
   const lote = writeBatch(db);
   for (const orcamento of lista) {
-    lote.update(doc(minhaColecao(COLECAO), orcamento.id), { status, decididoEm: status === "pendente" ? null : serverTimestamp(), atualizadoEm: serverTimestamp() });
+    lote.update(doc(minhaColecao(COLECAO), orcamento.id), { status, ...datasDaEtapa(status, orcamento.status), atualizadoEm: serverTimestamp() });
   }
   return lote.commit();
 }
@@ -146,9 +176,21 @@ export function mudarStatus(lista: Orcamento[], status: StatusOrcamento): Promis
 export function voltarStatus(lista: Orcamento[]): Promise<void> {
   const lote = writeBatch(db);
   for (const orcamento of lista) {
-    lote.update(doc(minhaColecao(COLECAO), orcamento.id), { status: orcamento.status, decididoEm: orcamento.decididoEm, atualizadoEm: serverTimestamp() });
+    lote.update(doc(minhaColecao(COLECAO), orcamento.id), { status: orcamento.status, decididoEm: orcamento.decididoEm, concluidoEm: orcamento.concluidoEm, atualizadoEm: serverTimestamp() });
   }
   return lote.commit();
+}
+
+/** Marca / desmarca procedimentos como pagos (na data informada). Liga o "pagar por procedimento". */
+export function marcarPagamento(orcamento: Orcamento, ids: string[], pagoEm: string): Promise<void> {
+  const marcar = new Set(ids);
+  const itens = orcamento.itens.map((item) => (marcar.has(item.id) ? { ...item, pagoEm } : item));
+  return updateDoc(doc(minhaColecao(COLECAO), orcamento.id), { itens, pagarPorProcedimento: true, atualizadoEm: serverTimestamp() });
+}
+
+/** Liga/desliga o pagamento por procedimento. */
+export function definirPagarPorProcedimento(orcamento: Orcamento, ligado: boolean): Promise<void> {
+  return updateDoc(doc(minhaColecao(COLECAO), orcamento.id), { pagarPorProcedimento: ligado, atualizadoEm: serverTimestamp() });
 }
 
 /** Exclui vários de uma vez (tudo ou nada). */

@@ -163,6 +163,17 @@ export function ehMolar(dente: number): boolean {
 /** Incisivos e caninos: a face do meio é "incisal" (não oclusal). */
 export const ehAnterior = (dente: number) => dente % 10 <= 3;
 
+/**
+ * Grupos para os serviços: anteriores = incisivos e caninos (11, 12, 13, 21, 22, 23,
+ * 31, 32, 33, 41, 42, 43 e os de leite equivalentes); posteriores = o resto.
+ */
+export type GrupoDente = "anteriores" | "posteriores";
+export const grupoDoDente = (dente: number): GrupoDente => (ehAnterior(dente) ? "anteriores" : "posteriores");
+export const NOME_GRUPO: Record<GrupoDente, { plural: string; singular: string; dentes: string }> = {
+  anteriores: { plural: "Anteriores", singular: "anterior", dentes: "11–13, 21–23, 31–33, 41–43" },
+  posteriores: { plural: "Posteriores", singular: "posterior", dentes: "pré-molares e molares" },
+};
+
 const NOMES_PERMANENTES = ["", "Incisivo central", "Incisivo lateral", "Canino", "1º pré-molar", "2º pré-molar", "1º molar", "2º molar", "3º molar (siso)"];
 const NOMES_DECIDUOS = ["", "Incisivo central", "Incisivo lateral", "Canino", "1º molar", "2º molar"];
 

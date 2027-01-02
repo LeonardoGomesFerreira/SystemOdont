@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Building2, BrushCleaning, CalendarDays, ChevronLeft, ChevronRight, NotebookPen, Plus, Stethoscope, Trash2, X } from "lucide-react";
-import { COR_CONDICAO, CONDICAO_POR_ID, CONDICOES, ESTADOS, ehSuperior, letraDaFace, nomeDoDente, PROCEDIMENTO, type CondicaoId, type Estado, type Face } from "@/constants/odontograma";
+import { COR_CONDICAO, CONDICAO_POR_ID, CONDICOES, ESTADOS, ehSuperior, grupoDoDente, letraDaFace, NOME_GRUPO, nomeDoDente, PROCEDIMENTO, type CondicaoId, type Estado, type Face } from "@/constants/odontograma";
 import type { Marcacao } from "@/services/odontogramas.service";
 import { isoParaDataBr } from "@/utils/brasil";
 import { cn } from "@/utils/classes";
+import { formatarReais } from "@/utils/dinheiro";
+import { valorDaMarcacao } from "@/pages/orcamentos/itens";
+import { useServicos } from "@/stores/servicos.store";
 import { hojeIso } from "@/utils/datas";
 import { marcacoesDoDente, nomeDaMarcacao, ORDEM_FACES, quandoDaMarcacao, type ProcedimentoEscolhido } from "../marcacoes";
 import { Coroa, DefinicoesSvg, DenteAnatomico } from "./MapaDentes";
@@ -54,6 +57,7 @@ export function PainelDente({
   aoNavegar,
   aoFechar,
 }: PainelDenteProps) {
+  const { servicos } = useServicos();
   const doDente = marcacoesDoDente(marcacoes, dente);
   const ferramentaDeFace = ferramenta !== null && CONDICAO_POR_ID.get(ferramenta)?.alvo === "face";
   const [seletorAberto, setSeletorAberto] = useState(false);
@@ -74,6 +78,9 @@ export function PainelDente({
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold tracking-[0.14em] text-texto-apagado uppercase">Dente</p>
           <p className="text-sm leading-snug font-semibold">{nomeDoDente(dente)}</p>
+          <span className="mt-1 inline-flex items-center rounded-full border border-ciano/30 bg-ciano/10 px-2 py-px text-[10.5px] font-semibold text-ciano" title={NOME_GRUPO[grupoDoDente(dente)].dentes}>
+            Dente {NOME_GRUPO[grupoDoDente(dente)].singular}
+          </span>
         </div>
         <div className="flex gap-1">
           <BotaoIcone rotulo="Dente anterior (←)" aoClicar={() => aoNavegar(-1)}>
@@ -143,7 +150,7 @@ export function PainelDente({
               </button>
             );
           })}
-          <SeletorProcedimento aberto={seletorAberto} aoAbrir={setSeletorAberto} aoEscolher={aoAplicarProcedimento} titulo={`Procedimento no dente ${dente}`} align="end">
+          <SeletorProcedimento aberto={seletorAberto} aoAbrir={setSeletorAberto} aoEscolher={aoAplicarProcedimento} titulo={`Procedimento no dente ${dente}`} align="end" dente={dente}>
             <button
               type="button"
               className="col-span-2 flex items-center gap-2 rounded-xl border border-dashed border-ouro/40 bg-ouro/5 px-2.5 py-2 text-left text-[12.5px] font-semibold text-ouro transition hover:bg-ouro/10"
@@ -190,6 +197,7 @@ export function PainelDente({
                           <p className="flex items-center gap-1.5 text-[11px] text-texto-apagado">
                             {!condicao.semEstado && <SinalEstado estado={marcacao.estado} />}
                             {quandoDaMarcacao(marcacao, isoParaDataBr)}
+                            {valorDaMarcacao(marcacao, servicos) > 0 && <span className="ml-auto font-semibold text-texto-suave tabular-nums">{formatarReais(valorDaMarcacao(marcacao, servicos))}</span>}
                           </p>
                         </div>
                         {!condicao.semEstado && (

@@ -1,16 +1,33 @@
 /**
  * Orçamentos: status, formas de pagamento e as contas (tudo em CENTAVOS).
  */
-import { Banknote, CircleCheck, CircleX, Clock, CreditCard, FileClock, Landmark, Smartphone, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, BadgeCheck, CircleX, Clock, CreditCard, FileClock, FileSearch, Handshake, Landmark, Smartphone, Wallet, type LucideIcon } from "lucide-react";
 import { hojeIso } from "@/utils/datas";
 
 /* ------------------------------------------------------------------ */
 /* Tipos                                                               */
 /* ------------------------------------------------------------------ */
 
-export type StatusOrcamento = "pendente" | "aprovado" | "recusado";
-/** "vencido" não é gravado: é um pendente que passou da validade. */
+/**
+ * Etapas do orçamento:
+ *   pendente (Em aberto) → analise (Em análise) → aprovado (Fechado · em tratamento) → concluido (Concluído)
+ * e, por fora, recusado. "aprovado" mantém o nome antigo para os orçamentos já gravados.
+ */
+export type StatusOrcamento = "pendente" | "analise" | "aprovado" | "concluido" | "recusado";
+/** "vencido" não é gravado: é um em aberto / em análise que passou da validade. */
 export type SituacaoOrcamento = StatusOrcamento | "vencido";
+
+/** Ordem do funil (recusado fica de fora). */
+export const ETAPAS: StatusOrcamento[] = ["pendente", "analise", "aprovado", "concluido"];
+export const TODOS_STATUS: StatusOrcamento[] = [...ETAPAS, "recusado"];
+
+/** Ainda não decidido (pode vencer). */
+export const emNegociacao = (status: StatusOrcamento) => status === "pendente" || status === "analise";
+/** Fechado ou concluído: o paciente aceitou (entra no financeiro). */
+export const foiFechado = (status: StatusOrcamento) => status === "aprovado" || status === "concluido";
+
+/** Orçamento do odontograma (só o paciente e os procedimentos lançados) ou avulso. */
+export type TipoOrcamento = "odontograma" | "avulso";
 
 export type FormaPagamento = "pix" | "dinheiro" | "debito" | "credito" | "boleto";
 
@@ -25,6 +42,8 @@ export interface ItemOrcamento {
   origem: "plano" | "servico" | "manual";
   /** Id da marcação do odontograma (quando origem = "plano"). */
   marcacaoId: string | null;
+  /** "AAAA-MM-DD" em que este procedimento foi pago ("" = não pago). Usado quando o paciente paga por procedimento. */
+  pagoEm: string;
 }
 
 export interface Desconto {
@@ -46,7 +65,9 @@ export interface Pagamento {
 
 export const SITUACOES: Record<SituacaoOrcamento, { rotulo: string; icone: LucideIcon; texto: string; fundo: string; borda: string; ponto: string }> = {
   pendente: { rotulo: "Em aberto", icone: Clock, texto: "text-aviso", fundo: "bg-aviso/10", borda: "border-aviso/30", ponto: "bg-aviso" },
-  aprovado: { rotulo: "Aprovado", icone: CircleCheck, texto: "text-sucesso", fundo: "bg-sucesso/10", borda: "border-sucesso/30", ponto: "bg-sucesso" },
+  analise: { rotulo: "Em análise", icone: FileSearch, texto: "text-ciano", fundo: "bg-ciano/10", borda: "border-ciano/30", ponto: "bg-ciano" },
+  aprovado: { rotulo: "Fechado", icone: Handshake, texto: "text-azul", fundo: "bg-azul/12", borda: "border-azul/35", ponto: "bg-azul" },
+  concluido: { rotulo: "Concluído", icone: BadgeCheck, texto: "text-sucesso", fundo: "bg-sucesso/10", borda: "border-sucesso/30", ponto: "bg-sucesso" },
   recusado: { rotulo: "Recusado", icone: CircleX, texto: "text-perigo", fundo: "bg-perigo/10", borda: "border-perigo/30", ponto: "bg-perigo" },
   vencido: { rotulo: "Vencido", icone: FileClock, texto: "text-texto-apagado", fundo: "bg-white/5", borda: "border-borda-forte", ponto: "bg-texto-apagado" },
 };
@@ -94,9 +115,45 @@ export function calcularTotais(itens: ItemOrcamento[], desconto: Desconto, pagam
   };
 }
 
-/** Pendente com a validade vencida aparece como "Vencido". */
+/** Em aberto / em análise com a validade vencida aparece como "Vencido". */
 export function situacaoDe(status: StatusOrcamento, validade: string, hoje = hojeIso()): SituacaoOrcamento {
-  return status === "pendente" && validade && validade < hoje ? "vencido" : status;
+  return emNegociacao(status) && validade && validade < hoje ? "vencido" : status;
+}
+
+/** Explicação curta de cada etapa (dicas na tela). */
+export const DICA_STATUS: Record<SituacaoOrcamento, string> = {
+  pendente: "Criado, ainda não apresentado ou sem resposta",
+  analise: "O paciente está pensando / negociando",
+  aprovado: "Paciente aceitou · tratamento em andamento",
+  concluido: "Tratamento terminado",
+  recusado: "O paciente não quis fazer",
+  vencido: "Passou da validade sem resposta",
+};
+
+/* ------------------------------------------------------------------ */
+/* Pagamento por procedimento                                          */
+/* ------------------------------------------------------------------ */
+
+/** Valor do item já com a parte dele no desconto do orçamento (proporcional). */
+export function valorLiquidoDoItem(item: ItemOrcamento, totais: Totais): number {
+  if (totais.subtotal <= 0) return 0;
+  const bruto = item.valorCentavos * item.quantidade;
+  return Math.round(bruto - (totais.desconto * bruto) / totais.subtotal);
+}
+
+export interface Recebimento {
+  /** Quanto já foi pago (com desconto proporcional). */
+  pago: number;
+  /** Quanto falta. */
+  aReceber: number;
+  itensPagos: number;
+  itens: number;
+}
+
+/** Pago x a receber de um orçamento que é pago por procedimento. */
+export function recebimentoDe(itens: ItemOrcamento[], totais: Totais): Recebimento {
+  const pago = itens.filter((item) => item.pagoEm).reduce((soma, item) => soma + valorLiquidoDoItem(item, totais), 0);
+  return { pago: Math.min(pago, totais.total), aReceber: Math.max(0, totais.total - pago), itensPagos: itens.filter((item) => item.pagoEm).length, itens: itens.length };
 }
 
 /** "Em 12x de R$ 150,00" / "À vista" */

@@ -42,6 +42,7 @@ function acompanhar(uid: string | null) {
           categoria: typeof dados.categoria === "string" ? dados.categoria : "",
           duracaoMinutos: numero(dados.duracaoMinutos) || null,
           descricao: typeof dados.descricao === "string" ? dados.descricao : "",
+          dentes: dados.dentes === "anteriores" || dados.dentes === "posteriores" ? dados.dentes : "todos",
         };
       });
       servicos.sort((a, b) => ordenarPorNome.compare(a.nome, b.nome));

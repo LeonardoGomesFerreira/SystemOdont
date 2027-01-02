@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, BellRing, Cake, CalendarCheck, FileClock, MessageCircle, PartyPopper, Receipt, Send, type LucideIcon } from "lucide-react";
-import { situacaoDe } from "@/constants/orcamentos";
+import { emNegociacao, situacaoDe } from "@/constants/orcamentos";
 import { useAgendamentos } from "@/stores/agendamentos.store";
 import { useConversas } from "@/stores/conversas.store";
 import { useLancamentos } from "@/stores/lancamentos.store";
@@ -121,7 +121,7 @@ export function RadarClinica() {
       });
     }
 
-    const vencendo = orcamentos.filter((item) => situacaoDe(item.status, item.validade, hoje) === "pendente" && item.validade && item.validade <= daqui7);
+    const vencendo = orcamentos.filter((item) => emNegociacao(item.status) && situacaoDe(item.status, item.validade, hoje) !== "vencido" && item.validade && item.validade <= daqui7);
     if (vencendo.length) {
       lista.push({
         id: "orcamentos",

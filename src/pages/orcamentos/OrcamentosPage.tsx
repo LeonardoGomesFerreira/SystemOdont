@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   CalendarClock,
   ChevronDown,
-  CircleCheck,
+  ChevronRight,
+  CircleDollarSign,
   CircleX,
   Copy,
   EllipsisVertical,
@@ -27,15 +28,21 @@ import {
 import { useNavigate, useSearchParams } from "react-router";
 import {
   calcularTotais,
+  DICA_STATUS,
+  ETAPAS,
   FORMA_POR_ID,
   novoIdItem,
   numeroDoOrcamento,
+  recebimentoDe,
   SITUACOES,
   situacaoDe,
   textoPagamento,
+  TODOS_STATUS,
   type SituacaoOrcamento,
   type StatusOrcamento,
+  type TipoOrcamento,
 } from "@/constants/orcamentos";
+import { IconeDente } from "@/components/ui/IconeDente";
 import { BotaoGerarPdf } from "@/components/ui/BotaoGerarPdf";
 import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
 import { AvatarPaciente } from "@/pages/pacientes/components/AvatarPaciente";
@@ -57,6 +64,16 @@ import { semAcento } from "./itens";
 
 const SUAVE = [0.22, 1, 0.36, 1] as const;
 type Filtro = "todos" | SituacaoOrcamento;
+type FiltroTipo = "todos" | TipoOrcamento;
+
+/** Rótulo da ação de mudar para cada etapa (menus e notificações). */
+const ACAO_STATUS: Record<StatusOrcamento, { menu: string; feito: string }> = {
+  pendente: { menu: "Reabrir (em aberto)", feito: "reaberto" },
+  analise: { menu: "Em análise", feito: "em análise" },
+  aprovado: { menu: "Fechar (em tratamento)", feito: "fechado" },
+  concluido: { menu: "Concluir tratamento", feito: "concluído" },
+  recusado: { menu: "Recusado", feito: "recusado" },
+};
 
 /** Lista de orçamentos com números do mês, filtros e ações em massa. */
 export function OrcamentosPage() {
@@ -68,6 +85,7 @@ export function OrcamentosPage() {
 
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [modoSelecao, setModoSelecao] = useState(false);
   const [formAberto, setFormAberto] = useState(false);
@@ -79,31 +97,39 @@ export function OrcamentosPage() {
   const hoje = hojeIso();
   const comSituacao = useMemo(() => orcamentos.map((orcamento) => ({ orcamento, situacao: situacaoDe(orcamento.status, orcamento.validade, hoje), totais: calcularTotais(orcamento.itens, orcamento.desconto, orcamento.pagamento) })), [orcamentos, hoje]);
 
-  /* ---------- Números ---------- */
+  /* ---------- Funil: em aberto → em análise → fechado → concluído ---------- */
   const numeros = useMemo(() => {
-    const inicioMes = `${hoje.slice(0, 7)}-01`;
-    const emAberto = comSituacao.filter((item) => item.situacao === "pendente");
-    const aprovadosMes = comSituacao.filter((item) => item.situacao === "aprovado" && (item.orcamento.decididoEm ? item.orcamento.decididoEm.toISOString().slice(0, 10) >= inicioMes : false));
+    const etapa = (situacao: SituacaoOrcamento) => {
+      const itens = comSituacao.filter((item) => item.situacao === situacao);
+      return { qtd: itens.length, valor: itens.reduce((soma, item) => soma + item.totais.total, 0) };
+    };
     const limite = somarDias(hoje, -90);
-    const decididos = comSituacao.filter((item) => (item.situacao === "aprovado" || item.situacao === "recusado") && (item.orcamento.criadoEm ? item.orcamento.criadoEm.toISOString().slice(0, 10) >= limite : true));
-    const aprovados = decididos.filter((item) => item.situacao === "aprovado").length;
-    const vencendo = emAberto.filter((item) => item.orcamento.validade <= somarDias(hoje, 7));
+    const decididos = comSituacao.filter((item) => ["aprovado", "concluido", "recusado"].includes(item.situacao) && (item.orcamento.criadoEm ? item.orcamento.criadoEm.toISOString().slice(0, 10) >= limite : true));
+    const fechados = decididos.filter((item) => item.situacao !== "recusado").length;
+    const vencendo = comSituacao.filter((item) => (item.situacao === "pendente" || item.situacao === "analise") && item.orcamento.validade <= somarDias(hoje, 7));
+    const aReceber = comSituacao
+      .filter((item) => (item.situacao === "aprovado" || item.situacao === "concluido") && item.orcamento.pagarPorProcedimento)
+      .reduce((soma, item) => soma + recebimentoDe(item.orcamento.itens, item.totais).aReceber, 0);
     return {
-      abertoQtd: emAberto.length,
-      abertoValor: emAberto.reduce((soma, item) => soma + item.totais.total, 0),
-      aprovadoMesValor: aprovadosMes.reduce((soma, item) => soma + item.totais.total, 0),
-      aprovadoMesQtd: aprovadosMes.length,
-      taxa: decididos.length ? Math.round((aprovados / decididos.length) * 100) : null,
+      etapas: Object.fromEntries(ETAPAS.map((status) => [status, etapa(status)])) as Record<StatusOrcamento, { qtd: number; valor: number }>,
+      recusado: etapa("recusado"),
+      vencido: etapa("vencido"),
+      taxa: decididos.length ? Math.round((fechados / decididos.length) * 100) : null,
       decididos: decididos.length,
       vencendo: vencendo.length,
+      aReceber,
     };
   }, [comSituacao, hoje]);
 
   const contagem = useMemo(() => {
-    const mapa: Record<Filtro, number> = { todos: comSituacao.length, pendente: 0, aprovado: 0, recusado: 0, vencido: 0 };
-    for (const item of comSituacao) mapa[item.situacao] += 1;
+    const mapa: Record<Filtro, number> = { todos: 0, pendente: 0, analise: 0, aprovado: 0, concluido: 0, recusado: 0, vencido: 0 };
+    for (const item of comSituacao) {
+      if (filtroTipo !== "todos" && item.orcamento.tipo !== filtroTipo) continue;
+      mapa.todos += 1;
+      mapa[item.situacao] += 1;
+    }
     return mapa;
-  }, [comSituacao]);
+  }, [comSituacao, filtroTipo]);
 
   /* ---------- Filtro ---------- */
   const lista = useMemo(() => {
@@ -111,11 +137,12 @@ export function OrcamentosPage() {
     const digitos = apenasNumeros(busca);
     return comSituacao.filter(({ orcamento, situacao }) => {
       if (filtro !== "todos" && situacao !== filtro) return false;
+      if (filtroTipo !== "todos" && orcamento.tipo !== filtroTipo) return false;
       if (!termo) return true;
       if (semAcento(`${orcamento.pacienteNome} ${numeroDoOrcamento(orcamento.id, orcamento.criadoEm)} ${orcamento.itens.map((item) => item.descricao).join(" ")}`).includes(termo)) return true;
       return digitos.length >= 3 && apenasNumeros(`${orcamento.pacienteCpf} ${orcamento.pacienteTelefone}`).includes(digitos);
     });
-  }, [comSituacao, filtro, busca]);
+  }, [comSituacao, filtro, filtroTipo, busca]);
 
   const escolhidos = orcamentos.filter((orcamento) => selecionados.has(orcamento.id));
 
@@ -123,7 +150,9 @@ export function OrcamentosPage() {
   useEffect(() => {
     if (carregando) return;
     const abrirId = parametros.get("orcamento");
-    if (parametros.get("novo")) abrirNovo({ pacienteId: parametros.get("paciente") ?? undefined, comPlano: parametros.get("plano") === "1" });
+    const novo = parametros.get("novo");
+    if (novo === "odontograma") abrirNovo({ pacienteId: parametros.get("paciente") ?? undefined, tipo: "odontograma" });
+    else if (novo) abrirNovo({ pacienteId: parametros.get("paciente") ?? undefined, comPlano: parametros.get("plano") === "1" });
     else if (abrirId) {
       const alvo = orcamentos.find((orcamento) => orcamento.id === abrirId);
       if (alvo) abrirEdicao(alvo);
@@ -169,7 +198,7 @@ export function OrcamentosPage() {
     setFormAberto(true);
   }
   function duplicar(orcamento: Orcamento) {
-    abrirNovo({ pacienteId: orcamento.pacienteId, itens: orcamento.itens.map((item) => ({ ...item, id: novoIdItem() })), desconto: orcamento.desconto, pagamento: orcamento.pagamento, observacoes: orcamento.observacoes });
+    abrirNovo({ pacienteId: orcamento.pacienteId, itens: orcamento.itens.map((item) => ({ ...item, id: novoIdItem(), pagoEm: "" })), desconto: orcamento.desconto, pagamento: orcamento.pagamento, observacoes: orcamento.observacoes, tipo: orcamento.tipo });
   }
   function sairDaSelecao() {
     setModoSelecao(false);
@@ -220,10 +249,10 @@ export function OrcamentosPage() {
     mudarStatus(mudando, status).catch((erro: unknown) => notificar.falha(erro, "Não consegui mudar a situação"));
     const visual = SITUACOES[status];
     notificar.desfazer({
-      titulo: mudando.length === 1 ? `Orçamento ${status === "pendente" ? "reaberto" : visual.rotulo.toLowerCase()}` : `${mudando.length} orçamentos: ${visual.rotulo.toLowerCase()}`,
+      titulo: mudando.length === 1 ? `Orçamento ${ACAO_STATUS[status].feito}` : `${mudando.length} orçamentos: ${visual.rotulo.toLowerCase()}`,
       descricao: nomesResumidos(mudando.map((orcamento) => orcamento.pacienteNome)),
       icone: visual.icone,
-      tom: status === "aprovado" ? "sucesso" : status === "recusado" ? "perigo" : "aviso",
+      tom: status === "aprovado" || status === "concluido" ? "sucesso" : status === "recusado" ? "perigo" : "aviso",
       aoDesfazer: () => voltarStatus(mudando),
       textoDesfeito: "Situação anterior de volta",
     });
@@ -255,7 +284,9 @@ export function OrcamentosPage() {
   const FILTROS: { id: Filtro; rotulo: string }[] = [
     { id: "todos", rotulo: "Todos" },
     { id: "pendente", rotulo: "Em aberto" },
-    { id: "aprovado", rotulo: "Aprovados" },
+    { id: "analise", rotulo: "Em análise" },
+    { id: "aprovado", rotulo: "Fechados" },
+    { id: "concluido", rotulo: "Concluídos" },
     { id: "recusado", rotulo: "Recusados" },
     { id: "vencido", rotulo: "Vencidos" },
   ];
@@ -274,7 +305,7 @@ export function OrcamentosPage() {
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: SUAVE }} className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Orçamentos</h2>
-          <p className="mt-1 text-sm text-texto-suave">Monte o plano com os valores, imprima ou envie pelo WhatsApp e acompanhe as aprovações.</p>
+          <p className="mt-1 text-sm text-texto-suave">Do odontograma ou avulsos · acompanhe cada um de “em aberto” até “concluído” e o que já foi pago.</p>
         </div>
         <div className="flex flex-wrap gap-2">
         <BotaoGerarPdf
@@ -309,13 +340,61 @@ export function OrcamentosPage() {
         </div>
       </motion.div>
 
-      {/* ---------- Números ---------- */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <CartaoNumero rotulo="Em aberto" valor={formatarReais(numeros.abertoValor)} apoio={`${numeros.abertoQtd} ${numeros.abertoQtd === 1 ? "orçamento aguardando" : "orçamentos aguardando"}`} icone={Wallet} cor="bg-aviso/12 text-aviso" atraso={0.05} carregando={carregando} aoClicar={() => setFiltro("pendente")} />
-        <CartaoNumero rotulo="Aprovado no mês" valor={formatarReais(numeros.aprovadoMesValor)} apoio={numeros.aprovadoMesQtd ? `${numeros.aprovadoMesQtd} ${numeros.aprovadoMesQtd === 1 ? "orçamento" : "orçamentos"}` : "nenhum ainda"} icone={CircleCheck} cor="bg-sucesso/12 text-sucesso" atraso={0.1} carregando={carregando} aoClicar={() => setFiltro("aprovado")} />
-        <CartaoNumero rotulo="Taxa de aprovação" valor={numeros.taxa === null ? "—" : `${numeros.taxa}%`} apoio={numeros.decididos ? `de ${numeros.decididos} decididos em 90 dias` : "sem decisões ainda"} icone={TrendingUp} cor="bg-ciano/12 text-ciano" atraso={0.15} carregando={carregando} barra={numeros.taxa} />
-        <CartaoNumero rotulo="Vencem em 7 dias" valor={String(numeros.vencendo)} apoio={numeros.vencendo ? "vale um lembrete ao paciente" : "nenhum perto de vencer"} icone={CalendarClock} cor="bg-perigo/12 text-perigo" atraso={0.2} carregando={carregando} aoClicar={() => setFiltro("pendente")} />
-      </div>
+      {/* ---------- Funil da clínica ---------- */}
+      <section aria-label="Orçamentos da clínica por etapa" className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-0">
+          {ETAPAS.map((status, indice) => {
+            const visual = SITUACOES[status];
+            const dados = numeros.etapas[status];
+            const ativo = filtro === status;
+            return (
+              <div key={status} className="relative flex items-stretch">
+                <motion.button
+                  type="button"
+                  onClick={() => setFiltro(ativo ? "todos" : status)}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: 0.05 * indice, ease: SUAVE }}
+                  whileHover={{ y: -2 }}
+                  aria-pressed={ativo}
+                  title={DICA_STATUS[status]}
+                  className={cn(
+                    "relative min-w-0 flex-1 overflow-hidden rounded-2xl border p-4 text-left transition-colors lg:mx-1.5",
+                    ativo ? cn(visual.borda, visual.fundo) : "border-borda bg-superficie/60 hover:border-borda-forte",
+                  )}
+                >
+                  <span aria-hidden className={cn("absolute inset-x-0 top-0 h-0.5", visual.ponto)} />
+                  <span className="flex items-center gap-2">
+                    <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl", visual.fundo, visual.texto)}>
+                      <visual.icone className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[10.5px] font-bold tracking-[0.12em] text-texto-apagado uppercase">Etapa {indice + 1}</span>
+                      <span className="block truncate text-[13px] font-semibold">{visual.rotulo}</span>
+                    </span>
+                    <span className={cn("ml-auto rounded-full px-2 py-0.5 text-[12px] font-bold tabular-nums", visual.fundo, visual.texto)}>{carregando ? "…" : dados.qtd}</span>
+                  </span>
+                  {carregando ? <span className="mt-3 block h-6 w-24 animate-pulse rounded-lg bg-white/6" /> : <span className="mt-3 block truncate text-[20px] font-bold tracking-tight tabular-nums">{formatarReais(dados.valor)}</span>}
+                  <span className="mt-0.5 block truncate text-[11.5px] text-texto-apagado">{DICA_STATUS[status]}</span>
+                </motion.button>
+                {indice < ETAPAS.length - 1 && (
+                  <span aria-hidden className="pointer-events-none absolute top-1/2 -right-2.5 z-10 hidden size-5 -translate-y-1/2 place-items-center rounded-full border border-borda-forte bg-fundo text-texto-apagado lg:grid">
+                    <ChevronRight className="size-3" />
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Pilula icone={SITUACOES.recusado.icone} cor={SITUACOES.recusado.texto} rotulo="Recusados" valor={`${numeros.recusado.qtd} · ${formatarReais(numeros.recusado.valor)}`} ativo={filtro === "recusado"} aoClicar={() => setFiltro(filtro === "recusado" ? "todos" : "recusado")} />
+          <Pilula icone={SITUACOES.vencido.icone} cor="text-texto-suave" rotulo="Vencidos" valor={`${numeros.vencido.qtd} · ${formatarReais(numeros.vencido.valor)}`} ativo={filtro === "vencido"} aoClicar={() => setFiltro(filtro === "vencido" ? "todos" : "vencido")} />
+          <Pilula icone={TrendingUp} cor="text-ciano" rotulo="Taxa de fechamento" valor={numeros.taxa === null ? "—" : `${numeros.taxa}% (90 dias)`} />
+          {numeros.vencendo > 0 && <Pilula icone={CalendarClock} cor="text-aviso" rotulo="Vencem em 7 dias" valor={String(numeros.vencendo)} />}
+          {numeros.aReceber > 0 && <Pilula icone={CircleDollarSign} cor="text-sucesso" rotulo="A receber (por procedimento)" valor={formatarReais(numeros.aReceber)} />}
+        </div>
+      </section>
 
       {/* ---------- Barra ---------- */}
       <div className="flex flex-wrap items-center gap-2.5">
@@ -337,6 +416,30 @@ export function OrcamentosPage() {
           ) : (
             <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded-md border border-borda px-1.5 text-[10px] text-texto-apagado sm:block">/</kbd>
           )}
+        </div>
+        <div className="flex h-10 items-center rounded-xl border border-borda bg-white/3 p-1" role="radiogroup" aria-label="Tipo de orçamento">
+          {(
+            [
+              { id: "todos", rotulo: "Todos" },
+              { id: "odontograma", rotulo: "Odontograma" },
+              { id: "avulso", rotulo: "Avulsos" },
+            ] as const
+          ).map((opcao) => (
+            <button
+              key={opcao.id}
+              type="button"
+              role="radio"
+              aria-checked={filtroTipo === opcao.id}
+              onClick={() => setFiltroTipo(opcao.id)}
+              className={cn("relative h-full rounded-lg px-3 text-[12.5px] font-semibold transition-colors", filtroTipo === opcao.id ? "text-texto" : "text-texto-suave hover:text-texto")}
+            >
+              {filtroTipo === opcao.id && <motion.span layoutId="tipo-orcamentos" transition={{ duration: 0.22, ease: SUAVE }} className="absolute inset-0 rounded-lg bg-white/8" />}
+              <span className="relative inline-flex items-center gap-1.5">
+                {opcao.id === "odontograma" && <IconeDente className="size-3.5" />}
+                {opcao.rotulo}
+              </span>
+            </button>
+          ))}
         </div>
         <button
           type="button"
@@ -447,7 +550,9 @@ export function OrcamentosPage() {
               <span className="text-ouro tabular-nums">{escolhidos.length}</span> {escolhidos.length === 1 ? "orçamento" : "orçamentos"}
               <span className="ml-2 font-normal text-texto-apagado">{formatarReais(escolhidos.reduce((soma, orcamento) => soma + calcularTotais(orcamento.itens, orcamento.desconto, orcamento.pagamento).total, 0))}</span>
             </span>
-            <AcaoMassa icone={CircleCheck} rotulo="Aprovar" classe="text-sucesso hover:bg-sucesso/12" aoClicar={() => trocarStatus(escolhidos, "aprovado")} />
+            <AcaoMassa icone={SITUACOES.analise.icone} rotulo="Em análise" classe="text-ciano hover:bg-ciano/12" aoClicar={() => trocarStatus(escolhidos, "analise")} />
+            <AcaoMassa icone={SITUACOES.aprovado.icone} rotulo="Fechar" classe="text-azul hover:bg-azul/12" aoClicar={() => trocarStatus(escolhidos, "aprovado")} />
+            <AcaoMassa icone={SITUACOES.concluido.icone} rotulo="Concluir" classe="text-sucesso hover:bg-sucesso/12" aoClicar={() => trocarStatus(escolhidos, "concluido")} />
             <AcaoMassa icone={CircleX} rotulo="Recusar" classe="text-perigo hover:bg-perigo/12" aoClicar={() => trocarStatus(escolhidos, "recusado")} />
             <AcaoMassa icone={Printer} rotulo="Imprimir" classe="text-texto-suave hover:bg-white/8" aoClicar={() => imprimir(escolhidos)} />
             <button type="button" onClick={() => excluir(escolhidos)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-perigo/90 px-4 text-[13px] font-semibold text-white transition hover:bg-perigo">
@@ -489,6 +594,7 @@ function LinhaOrcamento({ orcamento, situacao, total, pagamento, modoSelecao, se
   const forma = FORMA_POR_ID.get(orcamento.pagamento.forma);
   const FormaIcone = forma?.icone ?? Wallet;
   const diasParaVencer = Math.round((new Date(`${orcamento.validade}T12:00`).getTime() - Date.now()) / 86_400_000);
+  const recebimento = orcamento.pagarPorProcedimento && (situacao === "aprovado" || situacao === "concluido") ? recebimentoDe(orcamento.itens, calcularTotais(orcamento.itens, orcamento.desconto, orcamento.pagamento)) : null;
 
   return (
     <div className={cn("group flex items-center gap-3 px-4 py-3.5 transition-colors sm:px-5", selecionado ? "bg-ouro/6" : "hover:bg-white/2.5")}>
@@ -506,6 +612,11 @@ function LinhaOrcamento({ orcamento, situacao, total, pagamento, modoSelecao, se
           <span className="flex items-center gap-2">
             <span className="truncate text-[14px] font-semibold">{orcamento.pacienteNome}</span>
             <span className="hidden shrink-0 font-mono text-[11px] text-texto-apagado sm:inline">{numeroDoOrcamento(orcamento.id, orcamento.criadoEm)}</span>
+            {orcamento.tipo === "odontograma" && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-ciano/30 bg-ciano/10 px-1.5 py-px text-[10px] font-bold tracking-wide text-ciano uppercase" title="Orçamento feito a partir do odontograma">
+                <IconeDente className="size-3" /> <span className="hidden sm:inline">Odontograma</span>
+              </span>
+            )}
           </span>
           <span className="mt-0.5 block truncate text-[12.5px] text-texto-suave">
             {resumo.length === 0 ? "Sem itens" : `${resumo.slice(0, 3).join(", ")}${resumo.length > 3 ? ` +${resumo.length - 3}` : ""}`}
@@ -515,7 +626,17 @@ function LinhaOrcamento({ orcamento, situacao, total, pagamento, modoSelecao, se
             <span className="inline-flex items-center gap-1">
               <FileText className="size-3" /> {orcamento.criadoEm?.toLocaleDateString("pt-BR") ?? "agora"}
             </span>
-            {situacao === "pendente" && (
+            {recebimento && (
+              <span className="inline-flex items-center gap-1.5" title={`${formatarReais(recebimento.pago)} pago · ${formatarReais(recebimento.aReceber)} a receber`}>
+                <span className="h-1.5 w-12 overflow-hidden rounded-full bg-white/8">
+                  <span className="block h-full rounded-full bg-sucesso" style={{ width: `${recebimento.itens ? (recebimento.itensPagos / recebimento.itens) * 100 : 0}%` }} />
+                </span>
+                <span className={recebimento.aReceber > 0 ? "text-texto-suave" : "text-sucesso"}>
+                  {recebimento.itensPagos}/{recebimento.itens} pagos
+                </span>
+              </span>
+            )}
+            {(situacao === "pendente" || situacao === "analise") && (
               <span className={cn("inline-flex items-center gap-1", diasParaVencer <= 7 && "text-aviso")}>
                 <FileClock className="size-3" /> {diasParaVencer <= 0 ? "vence hoje" : `vence em ${diasParaVencer} ${diasParaVencer === 1 ? "dia" : "dias"}`}
               </span>
@@ -542,9 +663,9 @@ function LinhaOrcamento({ orcamento, situacao, total, pagamento, modoSelecao, se
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={6} className="z-50 w-52 rounded-2xl border border-borda-forte bg-elevado/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl">
-            <p className="px-2.5 pt-1 pb-1.5 text-[10.5px] font-bold tracking-[0.14em] text-texto-apagado uppercase">Mudar situação</p>
-            {(["aprovado", "recusado", "pendente"] as const).map((status) => {
+          <DropdownMenu.Content align="end" sideOffset={6} className="z-50 w-60 rounded-2xl border border-borda-forte bg-elevado/95 p-1.5 shadow-2xl shadow-black/50 backdrop-blur-xl">
+            <p className="px-2.5 pt-1 pb-1.5 text-[10.5px] font-bold tracking-[0.14em] text-texto-apagado uppercase">Mudar etapa</p>
+            {TODOS_STATUS.map((status) => {
               const opcao = SITUACOES[status];
               const atual = orcamento.status === status;
               return (
@@ -555,7 +676,8 @@ function LinhaOrcamento({ orcamento, situacao, total, pagamento, modoSelecao, se
                   className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-white/7"
                 >
                   {status === "pendente" ? <RotateCcw className="size-4 text-aviso" /> : <opcao.icone className={cn("size-4", opcao.texto)} />}
-                  {status === "pendente" ? "Reabrir (em aberto)" : opcao.rotulo}
+                  <span className="flex-1">{ACAO_STATUS[status].menu}</span>
+                  {atual && <span className="text-[10.5px] font-semibold text-texto-apagado">atual</span>}
                 </DropdownMenu.Item>
               );
             })}
@@ -605,6 +727,24 @@ function Item({ icone: Icone, rotulo, aoEscolher, perigo = false, desativado = f
   );
 }
 
+function Pilula({ icone: Icone, cor, rotulo, valor, ativo = false, aoClicar }: { icone: LucideIcon; cor: string; rotulo: string; valor: string; ativo?: boolean; aoClicar?: () => void }) {
+  const conteudo = (
+    <>
+      <Icone className={cn("size-3.5 shrink-0", cor)} />
+      <span className="text-texto-suave">{rotulo}</span>
+      <span className="font-semibold text-texto tabular-nums">{valor}</span>
+    </>
+  );
+  const classe = cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] transition", ativo ? "border-ouro/40 bg-ouro/10" : "border-borda bg-white/2");
+  return aoClicar ? (
+    <button type="button" onClick={aoClicar} aria-pressed={ativo} className={cn(classe, "hover:border-borda-forte")}>
+      {conteudo}
+    </button>
+  ) : (
+    <span className={classe}>{conteudo}</span>
+  );
+}
+
 function Caixa({ marcada, aoMudar, rotulo }: { marcada: boolean; aoMudar: () => void; rotulo: string }) {
   return <CaixaSelecao checked={marcada} onChange={aoMudar} rotulo={rotulo} rotuloOculto />;
 }
@@ -614,48 +754,6 @@ function AcaoMassa({ icone: Icone, rotulo, classe, aoClicar }: { icone: LucideIc
     <button type="button" onClick={aoClicar} className={cn("inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold transition", classe)}>
       <Icone className="size-4" /> <span className="hidden sm:inline">{rotulo}</span>
     </button>
-  );
-}
-
-interface CartaoNumeroProps {
-  rotulo: string;
-  valor: string;
-  apoio: string;
-  icone: LucideIcon;
-  cor: string;
-  atraso: number;
-  carregando: boolean;
-  aoClicar?: () => void;
-  /** Barrinha de progresso (0 a 100). */
-  barra?: number | null;
-}
-
-function CartaoNumero({ rotulo, valor, apoio, icone: Icone, cor, atraso, carregando, aoClicar, barra }: CartaoNumeroProps) {
-  return (
-    <motion.button
-      type="button"
-      onClick={aoClicar}
-      disabled={!aoClicar}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: atraso, ease: SUAVE }}
-      whileHover={aoClicar ? { y: -2 } : undefined}
-      className="relative min-w-0 overflow-hidden rounded-2xl border border-borda bg-superficie/60 p-4 text-left transition-colors enabled:hover:border-borda-forte"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-[12.5px] font-medium text-texto-suave">{rotulo}</p>
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl", cor)}>
-          <Icone className="size-4" />
-        </span>
-      </div>
-      {carregando ? <div className="mt-2 h-7 w-24 animate-pulse rounded-lg bg-white/6" /> : <p className="mt-1 truncate text-[22px] font-bold tracking-tight tabular-nums">{valor}</p>}
-      <p className="mt-0.5 truncate text-[11.5px] text-texto-apagado">{apoio}</p>
-      {barra !== undefined && barra !== null && (
-        <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/6">
-          <motion.div className="h-full rounded-full bg-ciano" initial={{ width: 0 }} animate={{ width: `${barra}%` }} transition={{ duration: 0.8, delay: atraso + 0.2, ease: SUAVE }} />
-        </div>
-      )}
-    </motion.button>
   );
 }
 

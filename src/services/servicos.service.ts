@@ -10,6 +10,7 @@ import { doc, serverTimestamp } from "firebase/firestore";
 import { setDoc, updateDoc, writeBatch } from "@/services/firebase/gravacao";
 import { db } from "@/services/firebase/conexao";
 import { minhaColecao } from "@/services/firebase/dados";
+import type { GrupoDente } from "@/constants/odontograma";
 
 export interface Servico {
   id: string;
@@ -20,6 +21,8 @@ export interface Servico {
   /** Duração estimada em minutos, ou null. */
   duracaoMinutos: number | null;
   descricao: string;
+  /** Para quais dentes vale: todos, só anteriores ou só posteriores. */
+  dentes: "todos" | GrupoDente;
 }
 
 export type DadosServico = Omit<Servico, "id">;

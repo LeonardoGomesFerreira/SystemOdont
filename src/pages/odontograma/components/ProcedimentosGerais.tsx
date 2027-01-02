@@ -78,6 +78,7 @@ export function ProcedimentosGerais({ marcacoes, estado, aoLancar, aoAlternarEst
           aoAbrir={setSeletorAberto}
           aoEscolher={(procedimento) => aoLancar("procedimento", regiao, procedimento)}
           titulo={`Procedimento · ${REGIOES[regiao].nome.toLowerCase()}`}
+          dente={0}
         >
           <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-ouro/40 px-2.5 text-[12px] font-semibold text-ouro transition hover:bg-ouro/10">
             <Plus className="size-3.5" /> Outro procedimento

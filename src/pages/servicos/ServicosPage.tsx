@@ -21,6 +21,7 @@ import { notificar, nomesResumidos } from "@/utils/notificar";
 import { CaixaSelecao } from "@/components/ui/CaixaSelecao";
 import { excluirServicos, restaurarServicos, type Servico } from "@/services/servicos.service";
 import { useServicos } from "@/stores/servicos.store";
+import { NOME_GRUPO } from "@/constants/odontograma";
 import { cn } from "@/utils/classes";
 import { formatarReais } from "@/utils/dinheiro";
 import { formatarDuracao } from "@/utils/tempo";
@@ -520,7 +521,14 @@ export function ServicosPage() {
                         <Stethoscope className="size-4.5" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold">{servico.nome}</span>
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-sm font-semibold">{servico.nome}</span>
+                          {servico.dentes !== "todos" && (
+                            <span className="shrink-0 rounded-full border border-ciano/30 bg-ciano/10 px-2 py-px text-[10.5px] font-semibold text-ciano" title={NOME_GRUPO[servico.dentes].dentes}>
+                              {NOME_GRUPO[servico.dentes].plural}
+                            </span>
+                          )}
+                        </span>
                         <span className="block truncate text-xs text-texto-apagado">
                           {servico.descricao ||
                             [servico.categoria, formatarDuracao(servico.duracaoMinutos)].filter(Boolean).join(" · ") ||

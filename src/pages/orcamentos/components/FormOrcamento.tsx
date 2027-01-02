@@ -3,7 +3,9 @@ import { AlertDialog, Dialog } from "radix-ui";
 import { animate, AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import {
   CalendarClock,
+  CalendarDays,
   Check,
+  CircleDollarSign,
   ClipboardList,
   FilePlus2,
   FileDown,
@@ -19,22 +21,30 @@ import {
   Sparkles,
   Stethoscope,
   Trash2,
+  UserRound,
   X,
 } from "lucide-react";
+import { IconeDente } from "@/components/ui/IconeDente";
 import { useNavigate } from "react-router";
-import { CONDICAO_POR_ID, nomeDoDente, REGIOES } from "@/constants/odontograma";
+import { CONDICAO_POR_ID, grupoDoDente, NOME_GRUPO, nomeDoDente, REGIOES } from "@/constants/odontograma";
 import {
   calcularTotais,
+  DICA_STATUS,
+  foiFechado,
   FORMAS_PAGAMENTO,
   FORMA_POR_ID,
   numeroDoOrcamento,
+  recebimentoDe,
   SITUACOES,
   situacaoDe,
   textoPagamento,
+  TODOS_STATUS,
+  valorLiquidoDoItem,
   type Desconto,
   type ItemOrcamento,
   type Pagamento,
   type StatusOrcamento,
+  type TipoOrcamento,
 } from "@/constants/orcamentos";
 import { SeletorPaciente } from "@/pages/agenda/components/SeletorPaciente";
 import { ordenarMarcacoes } from "@/pages/odontograma/marcacoes";
@@ -44,7 +54,7 @@ import { useOdontogramas } from "@/stores/odontogramas.store";
 import { usePacientes } from "@/stores/pacientes.store";
 import { usePerfil } from "@/stores/perfil.store";
 import { useServicos } from "@/stores/servicos.store";
-import { isoParaDataBr } from "@/utils/brasil";
+import { isoParaDataBr, mascaraCpf, mascaraTelefone } from "@/utils/brasil";
 import { CampoData } from "@/components/ui/CampoData";
 import { cn } from "@/utils/classes";
 import { hojeIso, somarDias } from "@/utils/datas";
@@ -67,6 +77,8 @@ export interface InicioOrcamento {
   observacoes?: string;
   /** Já traz todo o plano de tratamento do paciente. */
   comPlano?: boolean;
+  /** "odontograma": só o paciente e os procedimentos lançados no odontograma dele. */
+  tipo?: TipoOrcamento;
 }
 
 interface FormOrcamentoProps {
@@ -86,14 +98,16 @@ interface Rascunho {
   status: StatusOrcamento;
   validade: string;
   observacoes: string;
+  tipo: TipoOrcamento;
+  pagarPorProcedimento: boolean;
 }
 
 const PAGAMENTO_PADRAO: Pagamento = { forma: "pix", parcelas: 1, entradaCentavos: 0 };
 
 function rascunhoInicial(orcamento: Orcamento | null, inicio?: InicioOrcamento): Rascunho {
   if (orcamento) {
-    const { pacienteId, itens, desconto, pagamento, status, validade, observacoes } = orcamento;
-    return { pacienteId, itens, desconto, pagamento, status, validade, observacoes };
+    const { pacienteId, itens, desconto, pagamento, status, validade, observacoes, tipo, pagarPorProcedimento } = orcamento;
+    return { pacienteId, itens, desconto, pagamento, status, validade, observacoes, tipo, pagarPorProcedimento };
   }
   return {
     pacienteId: inicio?.pacienteId ?? "",
@@ -103,6 +117,8 @@ function rascunhoInicial(orcamento: Orcamento | null, inicio?: InicioOrcamento):
     status: "pendente",
     validade: novaValidade(),
     observacoes: inicio?.observacoes ?? "",
+    tipo: inicio?.tipo ?? "avulso",
+    pagarPorProcedimento: false,
   };
 }
 
@@ -125,7 +141,7 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
     if (!aberto) return;
     const novo = rascunhoInicial(orcamento, inicio);
     // Veio do prontuário: já traz o plano inteiro
-    if (!orcamento && inicio?.comPlano && inicio.pacienteId && novo.itens.length === 0) {
+    if (!orcamento && (inicio?.comPlano || inicio?.tipo === "odontograma") && inicio.pacienteId && novo.itens.length === 0) {
       const plano = planoDe(inicio.pacienteId);
       novo.itens = plano.map((marcacao) => itemDaMarcacao(marcacao, servicos));
     }
@@ -138,6 +154,9 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
   const paciente = pacientes.find((item) => item.id === rascunho.pacienteId) ?? null;
   const totais = useMemo(() => calcularTotais(rascunho.itens, rascunho.desconto, rascunho.pagamento), [rascunho.itens, rascunho.desconto, rascunho.pagamento]);
   const sujo = JSON.stringify(rascunho) !== original.current;
+  const doOdontograma = rascunho.tipo === "odontograma";
+  const recebimento = useMemo(() => recebimentoDe(rascunho.itens, totais), [rascunho.itens, totais]);
+  const podePagar = foiFechado(rascunho.status) || recebimento.itensPagos > 0;
 
   function planoDe(pacienteId: string) {
     const odontograma = porPaciente.get(pacienteId);
@@ -189,7 +208,12 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
   function escolherPaciente(escolhido: Paciente | null) {
     setErros((atual) => ({ ...atual, paciente: undefined }));
     // Trocou de paciente: tira os itens do plano do anterior
-    setRascunho((atual) => ({ ...atual, pacienteId: escolhido?.id ?? "", itens: atual.itens.filter((item) => item.origem !== "plano") }));
+    setRascunho((atual) => {
+      const itens = atual.itens.filter((item) => item.origem !== "plano");
+      // Orçamento do odontograma: já traz o que foi lançado no odontograma do novo paciente
+      if (atual.tipo === "odontograma" && escolhido) itens.push(...planoDe(escolhido.id).map((marcacao) => itemDaMarcacao(marcacao, servicos)));
+      return { ...atual, pacienteId: escolhido?.id ?? "", itens };
+    });
   }
 
   /* ---------- Documento (imprimir / WhatsApp) ---------- */
@@ -212,7 +236,7 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
   function validar(): boolean {
     const novos: typeof erros = {};
     if (!paciente && !orcamento) novos.paciente = "Escolha o paciente.";
-    if (rascunho.itens.length === 0) novos.itens = "Adicione pelo menos um procedimento.";
+    if (rascunho.itens.length === 0) novos.itens = doOdontograma ? "Nenhum procedimento lançado no odontograma deste paciente." : "Adicione pelo menos um procedimento.";
     else if (rascunho.itens.some((item) => !item.descricao.trim())) novos.itens = "Dê um nome para todos os itens.";
     setErros(novos);
     if (novos.itens) document.getElementById("itens-orcamento")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -232,6 +256,8 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
       status: rascunho.status,
       validade: rascunho.validade,
       observacoes: rascunho.observacoes.trim(),
+      tipo: rascunho.tipo,
+      pagarPorProcedimento: rascunho.pagarPorProcedimento,
     };
 
     let id: string;
@@ -297,7 +323,16 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
     }
   }
 
-  const titulo = orcamento ? `Orçamento ${numeroDoOrcamento(orcamento.id, orcamento.criadoEm)}` : "Novo orçamento";
+  const titulo = orcamento ? `Orçamento ${numeroDoOrcamento(orcamento.id, orcamento.criadoEm)}` : doOdontograma ? "Orçamento do odontograma" : "Novo orçamento";
+
+  /** Marca / desmarca um procedimento como pago (hoje, ou a data escolhida). */
+  function pagarItem(item: ItemOrcamento, pagoEm: string) {
+    setRascunho((atual) => ({ ...atual, pagarPorProcedimento: true, itens: atual.itens.map((outro) => (outro.id === item.id ? { ...outro, pagoEm } : outro)) }));
+  }
+  function pagarTodos(pago: boolean) {
+    const hoje = hojeIso();
+    setRascunho((atual) => ({ ...atual, pagarPorProcedimento: true, itens: atual.itens.map((item) => ({ ...item, pagoEm: pago ? item.pagoEm || hoje : "" })) }));
+  }
   const formaAtual = FORMA_POR_ID.get(rascunho.pagamento.forma);
 
   return (
@@ -321,13 +356,18 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
 
                   {/* Cabeçalho */}
                   <div className="relative flex items-center gap-3 border-b border-borda px-4 py-3.5 sm:px-6">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-2xl border border-ouro/30 bg-ouro/12 text-ouro">
-                      {orcamento ? <PencilLine className="size-5" /> : <FilePlus2 className="size-5" />}
+                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-2xl border", doOdontograma ? "border-ciano/30 bg-ciano/12 text-ciano" : "border-ouro/30 bg-ouro/12 text-ouro")}>
+                      {doOdontograma ? <IconeDente className="size-5" /> : orcamento ? <PencilLine className="size-5" /> : <FilePlus2 className="size-5" />}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <Dialog.Title className="truncate text-lg font-semibold tracking-tight">{titulo}</Dialog.Title>
+                      <div className="flex items-center gap-2">
+                        <Dialog.Title className="truncate text-lg font-semibold tracking-tight">{titulo}</Dialog.Title>
+                        {doOdontograma && orcamento && (
+                          <span className="hidden shrink-0 rounded-full border border-ciano/30 bg-ciano/10 px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-ciano uppercase sm:inline">Odontograma</span>
+                        )}
+                      </div>
                       <p className="truncate text-xs text-texto-suave">
-                        {sujo ? "Alterações não salvas · Ctrl+S para salvar" : orcamento ? `Criado em ${orcamento.criadoEm?.toLocaleDateString("pt-BR") ?? "agora"}` : "Monte o plano, ajuste os valores e envie ao paciente."}
+                        {sujo ? "Alterações não salvas · Ctrl+S para salvar" : orcamento ? `Criado em ${orcamento.criadoEm?.toLocaleDateString("pt-BR") ?? "agora"}` : doOdontograma ? "Só o paciente e os procedimentos lançados no odontograma, com os valores dos Serviços." : "Monte o plano, ajuste os valores e envie ao paciente."}
                       </p>
                     </div>
                     <button type="button" onClick={tentarFechar} aria-label="Fechar" className="grid size-9 place-items-center rounded-xl border border-borda bg-white/3 text-texto-suave transition hover:bg-white/8 hover:text-texto">
@@ -338,7 +378,18 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
                   <div className="relative min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_23rem] lg:overflow-hidden">
                     {/* ---------- Esquerda: edição ---------- */}
                     <div className="space-y-6 px-4 py-5 sm:px-6 lg:min-h-0 lg:overflow-y-auto">
-                      <SeletorPaciente pacientes={pacientes} valor={rascunho.pacienteId} aoEscolher={escolherPaciente} erro={erros.paciente} travado={orcamento !== null} />
+                      {doOdontograma && (paciente || orcamento) ? (
+                        <CartaoPaciente
+                          nome={paciente?.nome ?? orcamento?.pacienteNome ?? ""}
+                          cpf={paciente?.cpf ?? orcamento?.pacienteCpf ?? ""}
+                          telefone={paciente?.telefone ?? orcamento?.pacienteTelefone ?? ""}
+                          email={paciente?.email ?? ""}
+                          nascimento={paciente?.nascimento ?? ""}
+                          aoVerOdontograma={rascunho.pacienteId ? () => navegar(`/prontuario?paciente=${encodeURIComponent(rascunho.pacienteId)}&aba=odontograma`) : undefined}
+                        />
+                      ) : (
+                        <SeletorPaciente pacientes={pacientes} valor={rascunho.pacienteId} aoEscolher={escolherPaciente} erro={erros.paciente} travado={orcamento !== null} />
+                      )}
 
                       <AnimatePresence initial={false}>
                         {planoDisponivel.length > 0 && (
@@ -356,8 +407,8 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
 
                       {/* Itens */}
                       <section id="itens-orcamento">
-                        <Titulo icone={Stethoscope} extra={rascunho.itens.length > 0 ? `${totais.quantidade} ${totais.quantidade === 1 ? "item" : "itens"}` : undefined}>
-                          Procedimentos
+                        <Titulo icone={doOdontograma ? IconeDente : Stethoscope} extra={rascunho.itens.length > 0 ? `${totais.quantidade} ${totais.quantidade === 1 ? "item" : "itens"}` : undefined}>
+                          {doOdontograma ? "Procedimentos lançados no odontograma" : "Procedimentos"}
                         </Titulo>
 
                         {rascunho.itens.length === 0 ? (
@@ -365,7 +416,11 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
                             <Sparkles className="mx-auto size-6 text-ouro" />
                             <p className="mt-2 text-[13.5px] font-semibold">Nenhum procedimento ainda</p>
                             <p className="mt-0.5 text-[12.5px] text-texto-suave">
-                              {paciente ? "Busque no catálogo abaixo, use o plano do odontograma ou crie um item avulso." : "Escolha o paciente para ver o plano de tratamento dele."}
+                              {doOdontograma
+                                ? "Lance os procedimentos no odontograma do paciente (a fazer) e volte aqui."
+                                : paciente
+                                  ? "Busque no catálogo abaixo, use o plano do odontograma ou crie um item avulso."
+                                  : "Escolha o paciente para ver o plano de tratamento dele."}
                             </p>
                           </div>
                         ) : (
@@ -375,6 +430,7 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
                                 <LinhaItem
                                   key={item.id}
                                   item={item}
+                                  pagamento={rascunho.pagarPorProcedimento && podePagar ? { liquido: valorLiquidoDoItem(item, totais), aoPagar: (pagoEm) => pagarItem(item, pagoEm) } : null}
                                   focar={focarItem === item.id}
                                   aoFocado={() => setFocarItem(null)}
                                   aoMudar={(parcial) => mudarItem(item.id, parcial)}
@@ -392,12 +448,59 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
                           )}
                         </AnimatePresence>
 
-                        <BuscaServico
-                          servicos={servicos}
-                          aoEscolher={(servico) => adicionar([itemDoServico(servico)])}
-                          aoAvulso={(nome) => adicionar([{ ...itemAvulso(), descricao: nome }], true)}
-                        />
+                        {!doOdontograma && (
+                          <BuscaServico
+                            servicos={servicos}
+                            aoEscolher={(servico) => adicionar([itemDoServico(servico)])}
+                            aoAvulso={(nome) => adicionar([{ ...itemAvulso(), descricao: nome }], true)}
+                          />
+                        )}
                       </section>
+
+                      {/* Pagamento por procedimento (controle da clínica) */}
+                      {rascunho.itens.length > 0 && (
+                        <section className="overflow-hidden rounded-2xl border border-borda bg-white/2">
+                          <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+                            <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", rascunho.pagarPorProcedimento ? "bg-sucesso/12 text-sucesso" : "bg-white/6 text-texto-suave")}>
+                              <CircleDollarSign className="size-4.5" />
+                            </span>
+                            <div className="min-w-48 flex-1">
+                              <p className="text-[13.5px] font-semibold">Paciente paga por procedimento</p>
+                              <p className="text-[12px] text-texto-suave">
+                                {!rascunho.pagarPorProcedimento
+                                  ? "Ligue para marcar o que já foi pago e o que falta. O financeiro conta cada um na data do pagamento."
+                                  : podePagar
+                                    ? `${recebimento.itensPagos} de ${recebimento.itens} pagos · falta ${formatarReais(recebimento.aReceber)}`
+                                    : "Feche o orçamento (situação “Fechado”) para marcar os pagamentos."}
+                              </p>
+                            </div>
+                            {rascunho.pagarPorProcedimento && podePagar && (
+                              <button
+                                type="button"
+                                onClick={() => pagarTodos(recebimento.itensPagos < recebimento.itens)}
+                                className="h-9 rounded-xl border border-borda-forte bg-white/3 px-3 text-[12.5px] font-semibold text-texto-suave transition hover:text-texto"
+                              >
+                                {recebimento.itensPagos < recebimento.itens ? "Marcar todos pagos" : "Desmarcar todos"}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={rascunho.pagarPorProcedimento}
+                              aria-label="Paciente paga por procedimento"
+                              onClick={() => mudar({ pagarPorProcedimento: !rascunho.pagarPorProcedimento })}
+                              className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", rascunho.pagarPorProcedimento ? "bg-sucesso" : "bg-white/15")}
+                            >
+                              <motion.span layout transition={{ duration: 0.2, ease: SUAVE }} className={cn("absolute top-1 size-4 rounded-full bg-white shadow", rascunho.pagarPorProcedimento ? "right-1" : "left-1")} />
+                            </button>
+                          </div>
+                          {rascunho.pagarPorProcedimento && podePagar && (
+                            <div className="h-1.5 bg-white/5">
+                              <motion.div className="h-full bg-sucesso" initial={false} animate={{ width: `${totais.total ? (recebimento.pago / totais.total) * 100 : 0}%` }} transition={{ duration: 0.5, ease: SUAVE }} />
+                            </div>
+                          )}
+                        </section>
+                      )}
 
                       {/* Pagamento */}
                       <section>
@@ -521,8 +624,8 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
 
                       <section>
                         <Titulo icone={Check}>Situação</Titulo>
-                        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Situação do orçamento">
-                          {(["pendente", "aprovado", "recusado"] as const).map((status) => {
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Situação do orçamento">
+                          {TODOS_STATUS.map((status) => {
                             const visual = SITUACOES[status];
                             const Icone = visual.icone;
                             const ativo = rascunho.status === status;
@@ -533,16 +636,18 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
                                 role="radio"
                                 aria-checked={ativo}
                                 onClick={() => mudar({ status })}
+                                title={DICA_STATUS[status]}
                                 className={cn(
-                                  "inline-flex h-11 items-center justify-center gap-2 rounded-xl border text-[13px] font-semibold transition",
+                                  "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-[12.5px] font-semibold transition",
                                   ativo ? cn(visual.borda, visual.fundo, visual.texto) : "border-borda bg-white/2 text-texto-apagado hover:text-texto-suave",
                                 )}
                               >
-                                <Icone className="size-4" /> {visual.rotulo}
+                                <Icone className="size-4 shrink-0" /> <span className="truncate">{visual.rotulo}</span>
                               </button>
                             );
                           })}
                         </div>
+                        <p className="mt-2 text-[11.5px] text-texto-apagado">{DICA_STATUS[rascunho.status]}</p>
                       </section>
 
                       <section>
@@ -581,10 +686,18 @@ export function FormOrcamento({ aberto, orcamento, inicio, aoFechar, aoSalvo }: 
                           <Linha rotulo="Validade" valor={rascunho.validade ? isoParaDataBr(rascunho.validade) : "—"} />
                         </div>
 
+                        {rascunho.pagarPorProcedimento && podePagar && (
+                          <div className="space-y-2 rounded-2xl border border-sucesso/25 bg-sucesso/5 p-4 text-[13px]">
+                            <Linha rotulo={`Pago (${recebimento.itensPagos}/${recebimento.itens})`} valor={formatarReais(recebimento.pago)} classe="text-sucesso" />
+                            <Linha rotulo="A receber" valor={formatarReais(recebimento.aReceber)} classe={recebimento.aReceber > 0 ? "text-aviso" : "text-texto-suave"} />
+                          </div>
+                        )}
+
                         <div className="hidden space-y-1.5 lg:block">
                           {rascunho.itens.slice(0, 6).map((item) => (
                             <p key={item.id} className="flex items-baseline gap-2 text-[12px] text-texto-suave">
                               <span className="min-w-0 flex-1 truncate">
+                                {rascunho.pagarPorProcedimento && podePagar && <span className={cn("mr-1.5 inline-block size-1.5 rounded-full align-middle", item.pagoEm ? "bg-sucesso" : "bg-white/20")} />}
                                 {item.dente && <span className="mr-1 font-mono text-texto-apagado">{item.dente}</span>}
                                 {item.descricao || "Item sem nome"}
                                 {item.quantidade > 1 && ` ×${item.quantidade}`}
@@ -745,7 +858,27 @@ function PlanoDoPaciente({ marcacoes, servicos, aoAdicionar }: { marcacoes: Retu
 /* Uma linha de item                                                   */
 /* ------------------------------------------------------------------ */
 
-function LinhaItem({ item, focar, aoFocado, aoMudar, aoRemover }: { item: ItemOrcamento; focar: boolean; aoFocado: () => void; aoMudar: (parcial: Partial<ItemOrcamento>) => void; aoRemover: () => void }) {
+interface PagamentoDoItem {
+  /** Valor do item com a parte do desconto. */
+  liquido: number;
+  aoPagar: (pagoEm: string) => void;
+}
+
+function LinhaItem({
+  item,
+  focar,
+  aoFocado,
+  aoMudar,
+  aoRemover,
+  pagamento,
+}: {
+  item: ItemOrcamento;
+  focar: boolean;
+  aoFocado: () => void;
+  aoMudar: (parcial: Partial<ItemOrcamento>) => void;
+  aoRemover: () => void;
+  pagamento: PagamentoDoItem | null;
+}) {
   const controles = useDragControls();
   const campo = useRef<HTMLInputElement>(null);
   const [textoDente, setTextoDente] = useState(item.dente ? String(item.dente) : "");
@@ -773,7 +906,11 @@ function LinhaItem({ item, focar, aoFocado, aoMudar, aoRemover }: { item: ItemOr
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -20, transition: { duration: 0.18 } }}
-      className="group relative flex flex-wrap items-center gap-2 rounded-2xl border border-borda bg-white/2.5 p-2 pl-1 transition-colors focus-within:border-borda-forte hover:border-borda-forte sm:flex-nowrap"
+      className={cn(
+        "group relative flex flex-wrap items-center gap-2 rounded-2xl border bg-white/2.5 p-2 pl-1 transition-colors focus-within:border-borda-forte hover:border-borda-forte",
+        pagamento ? "" : "sm:flex-nowrap",
+        pagamento && item.pagoEm ? "border-sucesso/30" : "border-borda",
+      )}
     >
       <button
         type="button"
@@ -791,7 +928,7 @@ function LinhaItem({ item, focar, aoFocado, aoMudar, aoRemover }: { item: ItemOr
         inputMode="numeric"
         placeholder="—"
         aria-label="Dente"
-        title={item.dente ? nomeDoDente(item.dente) : "Dente (opcional), ex.: 16"}
+        title={item.dente ? `${nomeDoDente(item.dente)} · ${NOME_GRUPO[grupoDoDente(item.dente)].singular}` : "Dente (opcional), ex.: 16"}
         className="h-9 w-11 shrink-0 rounded-lg border border-borda bg-white/4 text-center font-mono text-[12.5px] font-bold outline-none placeholder:text-texto-apagado focus:border-ouro/50"
       />
 
@@ -824,6 +961,40 @@ function LinhaItem({ item, focar, aoFocado, aoMudar, aoRemover }: { item: ItemOr
           <Trash2 className="size-4" />
         </button>
       </div>
+
+      {/* Pago / a pagar (quando o paciente paga por procedimento) */}
+      {pagamento && (
+        <div className="flex basis-full flex-wrap items-center gap-2 border-t border-dashed border-borda pt-2 pl-7">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(item.pagoEm)}
+            onClick={() => pagamento.aoPagar(item.pagoEm ? "" : hojeIso())}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition",
+              item.pagoEm ? "border-sucesso/40 bg-sucesso/12 text-sucesso" : "border-borda-forte bg-white/3 text-texto-suave hover:border-sucesso/40 hover:text-sucesso",
+            )}
+          >
+            {item.pagoEm ? <Check className="size-3.5" strokeWidth={3} /> : <CircleDollarSign className="size-3.5" />}
+            {item.pagoEm ? "Pago" : "Marcar como pago"}
+          </button>
+          {item.pagoEm && (
+            <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-borda bg-white/3 px-2 text-[12px] text-texto-suave" title="Data do pagamento (é nela que entra no financeiro)">
+              <CalendarDays className="size-3.5" /> em
+              <input
+                type="date"
+                value={item.pagoEm}
+                max={hojeIso()}
+                onChange={(evento) => evento.target.value && pagamento.aoPagar(evento.target.value)}
+                className="h-6 bg-transparent text-[12px] font-semibold text-texto tabular-nums scheme-dark outline-none"
+              />
+            </label>
+          )}
+          <span className={cn("ml-auto text-[11.5px] tabular-nums", item.pagoEm ? "text-sucesso" : "text-texto-apagado")}>
+            {item.pagoEm ? "recebido" : "a receber"} {formatarReais(pagamento.liquido)}
+          </span>
+        </div>
+      )}
     </Reorder.Item>
   );
 }
@@ -936,6 +1107,60 @@ function BuscaServico({ servicos, aoEscolher, aoAvulso }: { servicos: ReturnType
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Paciente (orçamento do odontograma: só as informações dele)         */
+/* ------------------------------------------------------------------ */
+
+function idadeDe(nascimento: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) return null;
+  const hoje = hojeIso();
+  let idade = Number(hoje.slice(0, 4)) - Number(nascimento.slice(0, 4));
+  if (hoje.slice(5) < nascimento.slice(5)) idade -= 1;
+  return idade >= 0 && idade < 130 ? idade : null;
+}
+
+function CartaoPaciente({ nome, cpf, telefone, email, nascimento, aoVerOdontograma }: { nome: string; cpf: string; telefone: string; email: string; nascimento: string; aoVerOdontograma?: () => void }) {
+  const idade = idadeDe(nascimento);
+  const dados = [
+    { rotulo: "CPF", valor: cpf ? mascaraCpf(cpf) : "" },
+    { rotulo: "Telefone", valor: telefone ? mascaraTelefone(telefone) : "" },
+    { rotulo: "Nascimento", valor: nascimento ? `${isoParaDataBr(nascimento)}${idade !== null ? ` · ${idade} anos` : ""}` : "" },
+    { rotulo: "E-mail", valor: email },
+  ].filter((dado) => dado.valor);
+  return (
+    <section className="relative overflow-hidden rounded-2xl border border-ciano/25 bg-linear-to-br from-ciano/8 via-transparent to-transparent p-4">
+      <div className="flex items-center gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ciano/14 text-ciano">
+          <UserRound className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10.5px] font-bold tracking-[0.14em] text-ciano uppercase">Paciente</p>
+          <p className="truncate text-[16px] font-semibold tracking-tight">{nome || "Paciente"}</p>
+        </div>
+        {aoVerOdontograma && (
+          <button
+            type="button"
+            onClick={aoVerOdontograma}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-ciano/30 bg-ciano/10 px-3 text-[12.5px] font-semibold text-ciano transition hover:bg-ciano/16"
+          >
+            <IconeDente className="size-4" /> <span className="hidden sm:inline">Ver odontograma</span>
+          </button>
+        )}
+      </div>
+      {dados.length > 0 && (
+        <dl className="mt-3 grid gap-x-5 gap-y-2 border-t border-ciano/15 pt-3 sm:grid-cols-2">
+          {dados.map((dado) => (
+            <div key={dado.rotulo} className="min-w-0">
+              <dt className="text-[10.5px] font-semibold tracking-wide text-texto-apagado uppercase">{dado.rotulo}</dt>
+              <dd className="truncate text-[13px] font-medium tabular-nums">{dado.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
   );
 }
 

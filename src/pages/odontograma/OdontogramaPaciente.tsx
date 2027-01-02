@@ -20,6 +20,8 @@ import {
 import type { Paciente } from "@/services/pacientes.service";
 import { salvarOdontograma, type DadosOdontograma, type Marcacao } from "@/services/odontogramas.service";
 import { useOdontogramas } from "@/stores/odontogramas.store";
+import { useServicos } from "@/stores/servicos.store";
+import { servicoParaDente } from "@/pages/orcamentos/itens";
 import { cn } from "@/utils/classes";
 import { hojeIso } from "@/utils/datas";
 import { notificar } from "@/utils/notificar";
@@ -52,6 +54,7 @@ interface OdontogramaPacienteProps {
 /** O odontograma de UM paciente (fica dentro do Prontuário). */
 export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacienteProps) {
   const { carregando, porPaciente } = useOdontogramas();
+  const { servicos } = useServicos();
 
   const [rascunho, setRascunho] = useState<DadosOdontograma | null>(null);
   const [ferramenta, setFerramenta] = useState<CondicaoId | null>(null);
@@ -181,7 +184,7 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
       setSeletorAberto(true);
       return;
     }
-    const pincel = pincelDe(ferramenta);
+    const pincel = noDente(pincelDe(ferramenta), dente);
     if (inicio) {
       // Saiu de um campo (ex.: data do "feito"): o teclado (Esc, 1–9) volta a valer
       const focado = document.activeElement;
@@ -194,16 +197,29 @@ export function OdontogramaPaciente({ paciente, aoConcluir }: OdontogramaPacient
 
   function aplicarNoDente(condicao: CondicaoId) {
     if (selecionado === null || !atual.current) return;
-    const pincel = pincelDe(condicao);
+    const pincel = noDente(pincelDe(condicao), selecionado);
     const modo: ModoPintura = estaMarcado(atual.current.marcacoes, selecionado, pincel, null) ? "desmarcar" : "marcar";
     mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, selecionado, pincel, null, modo) }));
   }
 
   function aplicarProcedimentoNoDente(escolhido: ProcedimentoEscolhido) {
     if (selecionado === null) return;
-    const pincel = pincelDe("procedimento", escolhido);
+    const pincel = noDente(pincelDe("procedimento", escolhido), selecionado);
     mudar((dados) => ({ ...dados, marcacoes: aplicar(dados.marcacoes, selecionado, pincel, null, "marcar") }));
-    notificar.sucesso(`${escolhido.nome} no dente ${selecionado}`, { descricao: estado === "realizado" ? "Lançado como feito" : "Lançado como a fazer", icone: IconeDente, duracao: 3000 });
+    notificar.sucesso(`${pincel.procedimento?.nome ?? escolhido.nome} no dente ${selecionado}`, { descricao: estado === "realizado" ? "Lançado como feito" : "Lançado como a fazer", icone: IconeDente, duracao: 3000 });
+  }
+
+  /**
+   * Procedimento dos Serviços cadastrado só para anteriores (ou posteriores):
+   * no dente do outro grupo, troca pelo serviço "irmão" (mesmo nome, outro grupo).
+   */
+  function noDente(pincel: Pincel, dente: number): Pincel {
+    const servicoId = pincel.procedimento?.servicoId;
+    if (pincel.condicao !== "procedimento" || !servicoId || dente <= 0) return pincel;
+    const servico = servicos.find((item) => item.id === servicoId);
+    if (!servico) return pincel;
+    const certo = servicoParaDente(servico, dente, servicos);
+    return certo.id === servico.id ? pincel : { ...pincel, procedimento: { nome: certo.nome, servicoId: certo.id } };
   }
 
   /** Boca toda / arcada: limpeza, clareamento ou procedimento dos Serviços. */
